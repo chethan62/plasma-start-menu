@@ -445,6 +445,13 @@ Item {
         }
     }
 
+    // Favourites live in systemFavoritesModel; its trigger() launches the app.
+    // (The delegate's `model` object only carries roles like display/favoriteId.)
+    function launchFavorite(row) {
+        rootModel.systemFavoritesModel.trigger(row, "", null);
+        Plasmoid.expanded = false;
+    }
+
     function reorderFavorite(from, to) {
         const model = rootModel.systemFavoritesModel;
         if (!model || model.count < 2) {
@@ -747,6 +754,9 @@ Item {
                             }
                             reorderHandler: function(from, to) {
                                 menu.reorderFavorite(from, to);
+                            }
+                            launchHandler: function(index) {
+                                menu.launchFavorite(index);
                             }
                         }
                     }

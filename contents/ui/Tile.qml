@@ -14,6 +14,7 @@ Item {
     required property int index
     property var contextMenuHandler: null
     property var reorderHandler: null
+    property var launchHandler: null
 
     // Card position at drag start; the drop cell is derived from the delta.
     property real startX: 0
@@ -107,7 +108,9 @@ Item {
                 }
                 return;
             }
-            tile.model.trigger(tile.index, "", null);
+            if (tile.launchHandler) {
+                tile.launchHandler(tile.index);
+            }
         }
         onCanceled: resetCard()
     }
