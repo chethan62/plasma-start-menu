@@ -34,9 +34,6 @@ Item {
         opacity: mouse.dragging ? 0.85 : 1
         scale: mouse.dragging ? 1.06 : (mouse.pressed ? 0.97 : 1)
         z: mouse.dragging ? 1 : 0
-        Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
-        Behavior on border.color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
 
         Kirigami.Icon {
             id: icon

@@ -524,7 +524,6 @@ Item {
                             radius: 6
                             color: catRow.ListView.isCurrentItem ? Kirigami.Theme.highlightColor
                                 : (catHover.containsMouse ? menu.alpha(Kirigami.Theme.textColor, 0.09) : "transparent")
-                            Behavior on color { ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
                         }
 
                         RowLayout {
@@ -647,7 +646,6 @@ Item {
                                     anchors.fill: parent
                                     radius: 6
                                     color: row.ListView.isCurrentItem ? Kirigami.Theme.highlightColor : "transparent"
-                                    Behavior on color { ColorAnimation { duration: 120; easing.type: Easing.OutCubic } }
                                 }
 
                                 RowLayout {
