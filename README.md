@@ -24,6 +24,16 @@ Windows 10-style application launcher for KDE Plasma 6 (the CachyOS-logo button)
 
 ## Install / build
 
+From a fresh clone:
+
+```sh
+git clone https://github.com/chethan62/plasma-start-menu.git
+cd plasma-start-menu
+sh install.sh           # installs the widget, or upgrades if already installed
+```
+
+Or drive `kpackagetool6` directly:
+
 ```sh
 sh install.sh                                                                          # install or upgrade from this checkout
 kpackagetool6 -t Plasma/Applet -i releases/io.github.chethan62.PlasmaStartMenu.plasmoid # install from a package
@@ -33,7 +43,7 @@ sh build.sh                                                                     
 ```
 
 Then right-click the panel > Add Widgets > **Start Menu** (or replace Kickoff).
-If a launcher looks stale after an update: `systemctl --user restart plasma-plasmashell`.
+If the panel does not pick up an install/upgrade: `systemctl --user restart plasma-plasmashell`.
 
 Requires Plasma 6 (`org.kde.plasma.private.kicker`, `org.kde.plasma.private.sessions`,
 `org.kde.kitemmodels`, `org.kde.kirigami`).
