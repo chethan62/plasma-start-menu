@@ -26,12 +26,16 @@ Item {
         height: width
         x: (tile.width - width) / 2
         y: (tile.height - height) / 2
-        radius: Kirigami.Units.cornerRadius
-        color: Kirigami.Theme.highlightColor
+        radius: 8
+        color: Qt.lighter(Kirigami.Theme.highlightColor, mouse.containsMouse && !mouse.dragging ? 1.08 : 1)
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, mouse.containsMouse ? 0.35 : 0.14)
         opacity: mouse.dragging ? 0.85 : 1
-        scale: mouse.dragging ? 1.06 : 1
+        scale: mouse.dragging ? 1.06 : (mouse.pressed ? 0.97 : 1)
         z: mouse.dragging ? 1 : 0
-        Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+        Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+        Behavior on border.color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
 
         Kirigami.Icon {
             id: icon
@@ -53,7 +57,8 @@ Item {
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignHCenter
             color: Kirigami.Theme.highlightedTextColor
-            font: Kirigami.Theme.smallFont
+            font.pointSize: Kirigami.Theme.smallFont.pointSize
+            font.weight: Font.Medium
         }
     }
 

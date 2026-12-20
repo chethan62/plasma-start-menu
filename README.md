@@ -15,6 +15,10 @@ Windows 10-style application launcher for KDE Plasma 6 (the CachyOS-logo button)
   its apps or pick one from its "N applications" submenu.
 - **Footer**: app count + Lock / Suspend / Log Out / Restart / Shut Down
   (`org.kde.plasma.private.sessions`; each button hides when unsupported).
+- **Win11-style polish**: Mica-like gradient surface, 8 px rounded tiles with
+  hover lighten / press-scale / border states, medium-weight app names and
+  section labels, eased hover and selection-color transitions, subtle sidebar
+  divider.
 - Uses Plasma's own models (`org.kde.plasma.private.kicker` RootModel with
   `flat: false`), so there is no app database to maintain.
 

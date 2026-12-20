@@ -66,6 +66,7 @@ Item {
     property int allAppsRow: -1
     property int selectedCategory: -1
     property var path: []
+    function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
     readonly property var currentModel: path.length > 0 ? path[path.length - 1].model : null
     readonly property bool inCategory: path.length > 0 && path[0].rootRow !== allAppsRow
     readonly property string currentLabel: path.map(p => p.label).join(" › ")
@@ -459,7 +460,18 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: Kirigami.Theme.backgroundColor
-        radius: Kirigami.Units.smallSpacing
+        radius: 8
+
+        // Mica-style surface: soft top highlight fading into the dialog base.
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: menu.alpha(Kirigami.Theme.textColor, 0.055) }
+                GradientStop { position: 0.45; color: "transparent" }
+                GradientStop { position: 1.0; color: menu.alpha(Kirigami.Theme.textColor, 0.018) }
+            }
+        }
 
         ColumnLayout {
             anchors.fill: parent
@@ -495,8 +507,10 @@ Item {
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: Kirigami.Units.smallSpacing
-                            color: catRow.ListView.isCurrentItem ? Kirigami.Theme.highlightColor : "transparent"
+                            radius: 6
+                            color: catRow.ListView.isCurrentItem ? Kirigami.Theme.highlightColor
+                                : (catHover.containsMouse ? menu.alpha(Kirigami.Theme.textColor, 0.09) : "transparent")
+                            Behavior on color { ColorAnimation { duration: 130; easing.type: Easing.OutCubic } }
                         }
 
                         RowLayout {
@@ -522,6 +536,7 @@ Item {
                         }
 
                         MouseArea {
+                            id: catHover
                             anchors.fill: parent
                             enabled: !catRow.separator
                             hoverEnabled: true
@@ -531,6 +546,16 @@ Item {
                             }
                         }
                     }
+                }
+
+                // Subtle Fluent separator between sidebar and content
+                Rectangle {
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 1
+                    Layout.topMargin: 4
+                    Layout.bottomMargin: 4
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.08
                 }
 
                 // Left: search over the selected category.
@@ -602,8 +627,9 @@ Item {
 
                                 Rectangle {
                                     anchors.fill: parent
-                                    radius: Kirigami.Units.smallSpacing
+                                    radius: 6
                                     color: row.ListView.isCurrentItem ? Kirigami.Theme.highlightColor : "transparent"
+                                    Behavior on color { ColorAnimation { duration: 120; easing.type: Easing.OutCubic } }
                                 }
 
                                 RowLayout {
@@ -626,6 +652,7 @@ Item {
                                         QQC.Label {
                                             Layout.fillWidth: true
                                             text: row.model.display ?? ""
+                                            font.weight: Font.Medium
                                             elide: Text.ElideRight
                                             color: row.ListView.isCurrentItem ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                                         }
@@ -696,8 +723,9 @@ Item {
 
                     QQC.Label {
                         text: i18n("Pinned")
-                        font: Kirigami.Theme.smallFont
-                        opacity: 0.7
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                        font.weight: Font.Medium
+                        opacity: 0.78
                     }
 
                     GridView {
@@ -733,8 +761,9 @@ Item {
                 QQC.Label {
                     Layout.fillWidth: true
                     text: i18np("%1 application", "%1 applications", appList.count)
-                    font: Kirigami.Theme.smallFont
-                    opacity: 0.6
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    font.weight: Font.Medium
+                    opacity: 0.7
                     elide: Text.ElideRight
                 }
 
