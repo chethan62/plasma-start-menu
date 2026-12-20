@@ -1,5 +1,7 @@
 # Start Menu
 
+![Start Menu](docs/start-menu.png)
+
 Windows 10-style application launcher for KDE Plasma 6 (the CachyOS-logo button).
 
 - **Sidebar**: All Applications + categories; multi-level drill-down for
