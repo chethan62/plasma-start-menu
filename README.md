@@ -6,8 +6,10 @@ Windows 10-style application launcher for KDE Plasma 6 (the CachyOS-logo button)
 
 - **Sidebar**: All Applications + categories; multi-level drill-down for
   subcategories (e.g. Education › Mathematics) with a breadcrumb and Back button.
-- **Middle**: search box (focused on open, filters the current category), flat
-  A-Z app list with icons + descriptions, ↑/↓/Enter/Esc keyboard control.
+- **Middle**: search box (focused on open) — typing searches every installed
+  app regardless of the selected category, clearing returns to the category;
+  flat A-Z app list with icons, descriptions and a scrollbar; ↑/↓/Enter/Esc
+  keyboard control.
 - **Right**: Pinned tiles (click = launch, drag = reorder, right-click = unpin).
 - **Jump lists**: right-click an app for Pin/Unpin to Start plus Kicker's action
   list (Open New Window, Show in File Manager, Add to Desktop/Panel, recent
@@ -44,6 +46,18 @@ sh build.sh                                                                     
 
 Then right-click the panel > Add Widgets > **Start Menu** (or replace Kickoff).
 If the panel does not pick up an install/upgrade: `systemctl --user restart plasma-plasmashell`.
+
+### Uninstall
+
+Remove the widget from the panel first (right-click it > **Remove**), then:
+
+```sh
+kpackagetool6 -t Plasma/Applet -r io.github.chethan62.PlasmaStartMenu
+systemctl --user restart plasma-plasmashell   # only if a stale entry remains in the panel
+```
+
+The source checkout and `releases/*.plasmoid` stay untouched; reinstall anytime with
+`sh install.sh` or `kpackagetool6 -t Plasma/Applet -i releases/io.github.chethan62.PlasmaStartMenu.plasmoid`.
 
 Requires Plasma 6 (`org.kde.plasma.private.kicker`, `org.kde.plasma.private.sessions`,
 `org.kde.kitemmodels`, `org.kde.kirigami`).

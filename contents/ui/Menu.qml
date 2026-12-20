@@ -67,7 +67,12 @@ Item {
     property int selectedCategory: -1
     property var path: []
     function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
+    property var allAppsModel: null
+    readonly property bool searching: search.text.trim() !== ""
     readonly property var currentModel: path.length > 0 ? path[path.length - 1].model : null
+    // Searching always spans every installed app (like the Windows search box);
+    // browsing without a query stays inside the selected category.
+    readonly property var listModel: menu.searching && menu.allAppsModel ? menu.allAppsModel : menu.currentModel
     readonly property bool inCategory: path.length > 0 && path[0].rootRow !== allAppsRow
     readonly property string currentLabel: path.map(p => p.label).join(" › ")
 
@@ -77,6 +82,7 @@ Item {
             const m = rootModel.modelForRow(i);
             if (m && m.description === "KICKER_ALL_MODEL") {
                 found = i;
+                menu.allAppsModel = m;
                 break;
             }
         }
@@ -105,11 +111,12 @@ Item {
         }];
         search.text = "";
         appList.currentIndex = appList.count > 0 ? 0 : -1;
+        search.forceActiveFocus();
     }
 
     // Child model when a row is itself a category; null for app rows.
     function subModelFor(rowIdx) {
-        const m = menu.currentModel;
+        const m = menu.listModel;
         if (!m || typeof m.modelForRow !== "function") {
             return null;
         }
@@ -127,7 +134,7 @@ Item {
         if (!sub) {
             return;
         }
-        const label = String(menu.currentModel.data(menu.currentModel.index(rowIdx, 0), Qt.DisplayRole) ?? i18n("Category"));
+        const label = String(menu.listModel.data(menu.listModel.index(rowIdx, 0), Qt.DisplayRole) ?? i18n("Category"));
         const p = menu.path.slice();
         p.push({ model: sub, label: label });
         menu.path = p;
@@ -179,7 +186,7 @@ Item {
     KItemModels.KSortFilterProxyModel {
         id: filtered
 
-        sourceModel: menu.currentModel
+        sourceModel: menu.listModel
         filterRowCallback: function (sourceRow, sourceParent) {
             const query = search.text.trim().toLowerCase();
             if (query.length === 0) {
@@ -192,7 +199,7 @@ Item {
     }
 
     function launch(sourceRow) {
-        menu.currentModel.trigger(sourceRow, "", null);
+        menu.listModel.trigger(sourceRow, "", null);
         Plasmoid.expanded = false;
     }
 
@@ -620,6 +627,10 @@ Item {
                             currentIndex: count > 0 ? 0 : -1
                             boundsBehavior: Flickable.StopAtBounds
 
+                            QQC.ScrollBar.vertical: QQC.ScrollBar {
+                                policy: QQC.ScrollBar.AsNeeded
+                            }
+
                             delegate: Item {
                                 id: row
 
@@ -695,7 +706,7 @@ Item {
                                             if (row.isCategory) {
                                                 menu.openCategoryMenu(row.srcRow, row);
                                             } else {
-                                                menu.openJumpMenu(row.model.favoriteId ?? "", row.model.actionList, menu.currentModel, row.srcRow, row);
+                                                menu.openJumpMenu(row.model.favoriteId ?? "", row.model.actionList, menu.listModel, row.srcRow, row);
                                             }
                                             return;
                                         }
