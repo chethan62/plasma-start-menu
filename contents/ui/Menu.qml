@@ -167,9 +167,11 @@ Item {
 
     function activate() {
         search.text = "";
-        if (menu.currentModel === null) {
-            menu.refreshModels();
-        }
+        // Re-read the app index and pinned list on every open so apps installed
+        // or pinned while the menu was closed show up immediately.
+        menu.refreshModels();
+        if (rootModel && rootModel.systemFavoritesModel)
+            rootModel.systemFavoritesModel.refresh();
         search.forceActiveFocus();
     }
 

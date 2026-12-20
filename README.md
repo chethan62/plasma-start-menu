@@ -21,6 +21,8 @@ Windows 10-style application launcher for KDE Plasma 6 (the CachyOS-logo button)
   hover lighten / press-scale / border states, medium-weight app names and
   section labels, subtle sidebar divider. All state changes are instant (no
   animations).
+- Refreshes the app index and the pinned list every time the menu opens, so
+  apps installed or pinned while the menu was closed appear immediately.
 - Uses Plasma's own models (`org.kde.plasma.private.kicker` RootModel with
   `flat: false`), so there is no app database to maintain.
 
