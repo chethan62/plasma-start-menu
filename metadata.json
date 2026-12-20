@@ -1,0 +1,18 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "io.github.chethan62.PlasmaStartMenu",
+    "Name": "Start Menu",
+    "Description": "Windows 10-style start menu: category sidebar, drill-down, search, jump lists, pinned tiles",
+    "Icon": "org.cachyos.hello",
+    "Category": "Application Launchers",
+    "License": "MIT",
+    "Authors": [
+      {
+        "Name": "chethan62"
+      }
+    ],
+    "Version": "1.0.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

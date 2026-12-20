@@ -1,0 +1,32 @@
+# Start Menu
+
+Windows 10-style application launcher for KDE Plasma 6 (the CachyOS-logo button).
+
+- **Sidebar**: All Applications + categories; multi-level drill-down for
+  subcategories (e.g. Education › Mathematics) with a breadcrumb and Back button.
+- **Middle**: search box (focused on open, filters the current category), flat
+  A-Z app list with icons + descriptions, ↑/↓/Enter/Esc keyboard control.
+- **Right**: Pinned tiles (click = launch, drag = reorder, right-click = unpin).
+- **Jump lists**: right-click an app for Pin/Unpin to Start plus Kicker's action
+  list (Open New Window, Show in File Manager, Add to Desktop/Panel, recent
+  documents, activity submenus, …). Right-click a subcategory to pin/unpin all
+  its apps or pick one from its "N applications" submenu.
+- **Footer**: app count + Lock / Suspend / Log Out / Restart / Shut Down
+  (`org.kde.plasma.private.sessions`; each button hides when unsupported).
+- Uses Plasma's own models (`org.kde.plasma.private.kicker` RootModel with
+  `flat: false`), so there is no app database to maintain.
+
+## Install / build
+
+```sh
+sh install.sh          # or: kpackagetool6 -t Plasma/Applet -i .
+sh build.sh            # releases/io.github.chethan62.PlasmaStartMenu.plasmoid
+```
+
+Then right-click the panel > Add Widgets > **Start Menu** (or replace Kickoff).
+If a launcher looks stale after an update: `systemctl --user restart plasma-plasmashell`.
+
+Requires Plasma 6 (`org.kde.plasma.private.kicker`, `org.kde.plasma.private.sessions`,
+`org.kde.kitemmodels`, `org.kde.kirigami`).
+
+License: MIT (see LICENSE).

@@ -1,0 +1,789 @@
+import QtQuick
+import QtQuick.Controls as QQC
+import QtQuick.Layouts
+
+import org.kde.kirigami as Kirigami
+import org.kde.kitemmodels as KItemModels
+import org.kde.plasma.components as PlasmaComponents
+import org.kde.plasma.extras as PlasmaExtras
+import org.kde.plasma.plasmoid
+import org.kde.plasma.private.kicker 0.1 as Kicker
+import org.kde.plasma.private.sessions as Sessions
+
+Item {
+    id: menu
+
+    // Plasma sizes the popup from the item, and an Item with only implicit
+    // sizes collapses when it is not a layout child, so bind it here.
+    implicitWidth: Kirigami.Units.gridUnit * 58
+    implicitHeight: Kirigami.Units.gridUnit * 34
+    width: implicitWidth
+    height: implicitHeight
+
+    // main.qml's PlasmoidItem, used to know when the popup just opened.
+    property var host: null
+
+    Sessions.SessionManagement {
+        id: session
+    }
+
+    // Plasma's own application index. RootModel is the category tree:
+    // row 0 is "All Applications", the other rows are categories, and each
+    // row has a child model via modelForRow() holding that category's apps.
+    Kicker.RootModel {
+        id: rootModel
+
+        flat: false
+        sorted: true
+        showSeparators: false
+        showTopLevelItems: false
+        showAllApps: true
+        showAllAppsCategorized: false
+        showRecentApps: false
+        showRecentDocs: false
+        showRecentFolders: false
+        showPowerSession: false
+        appNameFormat: 0
+        appletInterface: Plasmoid
+
+        onRefreshed: menu.refreshModels()
+        onCountChanged: menu.refreshModels()
+
+        Component.onCompleted: {
+            // First run as the menu button: seed a few pinned tiles.
+            if (systemFavoritesModel && systemFavoritesModel.count === 0) {
+                ["applications:firefox.desktop",
+                 "applications:org.kde.dolphin.desktop",
+                 "applications:com.system76.CosmicTerm.desktop",
+                 "applications:systemsettings.desktop"].forEach(u => systemFavoritesModel.addFavorite(u));
+            }
+        }
+    }
+
+    // Drill path: entry 0 is the selected sidebar category; deeper entries are
+    // subcategories entered from it (Kicker builds subcategories since
+    // RootModel.flat is false).
+    property int allAppsRow: -1
+    property int selectedCategory: -1
+    property var path: []
+    readonly property var currentModel: path.length > 0 ? path[path.length - 1].model : null
+    readonly property bool inCategory: path.length > 0 && path[0].rootRow !== allAppsRow
+    readonly property string currentLabel: path.map(p => p.label).join(" › ")
+
+    function refreshModels() {
+        let found = -1;
+        for (let i = 0; i < rootModel.count; ++i) {
+            const m = rootModel.modelForRow(i);
+            if (m && m.description === "KICKER_ALL_MODEL") {
+                found = i;
+                break;
+            }
+        }
+        if (found < 0) {
+            return;
+        }
+        menu.allAppsRow = found;
+        if (menu.selectedCategory < 0 || menu.selectedCategory >= rootModel.count) {
+            menu.selectedCategory = found;
+        }
+        menu.selectCategory(menu.selectedCategory);
+    }
+
+    function selectCategory(row) {
+        const m = rootModel.modelForRow(row);
+        if (!m) {
+            return;
+        }
+        menu.selectedCategory = row;
+        menu.path = [{
+            model: m,
+            label: row === menu.allAppsRow
+                ? i18n("All Applications")
+                : String(rootModel.data(rootModel.index(row, 0), Qt.DisplayRole) ?? i18n("Applications")),
+            rootRow: row
+        }];
+        search.text = "";
+        appList.currentIndex = appList.count > 0 ? 0 : -1;
+    }
+
+    // Child model when a row is itself a category; null for app rows.
+    function subModelFor(rowIdx) {
+        const m = menu.currentModel;
+        if (!m || typeof m.modelForRow !== "function") {
+            return null;
+        }
+        let s = null;
+        try {
+            s = m.modelForRow(rowIdx);
+        } catch (e) {
+            return null;
+        }
+        return (s && typeof s.count === "number") ? s : null;
+    }
+
+    function enterSubcategory(rowIdx) {
+        const sub = menu.subModelFor(rowIdx);
+        if (!sub) {
+            return;
+        }
+        const label = String(menu.currentModel.data(menu.currentModel.index(rowIdx, 0), Qt.DisplayRole) ?? i18n("Category"));
+        const p = menu.path.slice();
+        p.push({ model: sub, label: label });
+        menu.path = p;
+        search.text = "";
+        appList.currentIndex = appList.count > 0 ? 0 : -1;
+    }
+
+    function goBack() {
+        if (menu.path.length > 1) {
+            const p = menu.path.slice();
+            p.pop();
+            menu.path = p;
+        } else if (menu.allAppsRow >= 0) {
+            menu.selectCategory(menu.allAppsRow);
+        }
+        search.text = "";
+        appList.currentIndex = appList.count > 0 ? 0 : -1;
+    }
+
+    // Map a proxy row back to the row number in the current (source) model.
+    function sourceRowFor(view, proxyRow) {
+        try {
+            return view.model.mapToSource(view.model.index(proxyRow, 0)).row;
+        } catch (e) {
+            return proxyRow;
+        }
+    }
+
+    Component.onCompleted: refreshModels()
+
+    function activate() {
+        search.text = "";
+        if (menu.currentModel === null) {
+            menu.refreshModels();
+        }
+        search.forceActiveFocus();
+    }
+
+    Connections {
+        target: menu.host
+
+        function onExpandedChanged() {
+            if (menu.host && menu.host.expanded) {
+                menu.activate();
+            }
+        }
+    }
+
+    KItemModels.KSortFilterProxyModel {
+        id: filtered
+
+        sourceModel: menu.currentModel
+        filterRowCallback: function (sourceRow, sourceParent) {
+            const query = search.text.trim().toLowerCase();
+            if (query.length === 0) {
+                return true;
+            }
+            const index = sourceModel.index(sourceRow, 0, sourceParent);
+            const name = String(sourceModel.data(index, Qt.DisplayRole) ?? "");
+            return name.toLowerCase().indexOf(query) !== -1;
+        }
+    }
+
+    function launch(sourceRow) {
+        menu.currentModel.trigger(sourceRow, "", null);
+        Plasmoid.expanded = false;
+    }
+
+    function launchCurrent() {
+        if (!appList.currentItem) {
+            return;
+        }
+        const index = appList.currentIndex;
+        if (index < 0 || index >= appList.count) {
+            return;
+        }
+        menu.launch(menu.sourceRowFor(appList, index));
+    }
+
+    // ------------------------------------------------------------ jump lists
+    Component {
+        id: jumpMenuComp
+
+        PlasmaExtras.Menu {
+            id: jumpMenu
+
+            property string fid: ""
+            property bool fav: false
+            property var srcModel: null
+            property int srcRow: -1
+            placement: PlasmaExtras.Menu.TopPosedLeftAlignedPopup
+            onStatusChanged: if (status === PlasmaExtras.Menu.Closed) jumpMenu.destroy()
+        }
+    }
+
+    Component {
+        id: favActionComp
+
+        PlasmaExtras.MenuItem {
+            id: favItem
+
+            required property string fid
+            required property bool fav
+            text: fav ? i18n("Unpin from Start") : i18n("Pin to Start")
+            icon: fav ? "window-pin" : "pin"
+            onClicked: fav ? rootModel.systemFavoritesModel.removeFavorite(fid) : rootModel.systemFavoritesModel.addFavorite(fid)
+        }
+    }
+
+    Component {
+        id: sepComp
+
+        PlasmaExtras.MenuItem {
+            separator: true
+        }
+    }
+
+    Component {
+        id: actionItemComp
+
+        PlasmaExtras.MenuItem {
+            id: actItem
+
+            required property var actionItem
+            required property var srcModel
+            required property int srcRow
+            text: actionItem.text ?? ""
+            icon: actionItem.icon ?? ""
+            enabled: actionItem.type !== "title" && (actionItem.enabled ?? true)
+            separator: actionItem.type === "separator"
+            section: actionItem.type === "title"
+            checkable: actionItem.checkable ?? false
+            checked: actionItem.checked ?? false
+            onClicked: {
+                if (srcModel) {
+                    const close = srcModel.trigger(srcRow, actionItem.actionId, actionItem.actionArgument);
+                    if (close !== false) {
+                        Plasmoid.expanded = false;
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: submenuItemComp
+
+        PlasmaExtras.MenuItem {
+            id: submenuItem
+
+            required property var actionItem
+            text: actionItem.text ?? ""
+            icon: actionItem.icon ?? ""
+            readonly property PlasmaExtras.Menu submenu: PlasmaExtras.Menu {
+                visualParent: submenuItem.action
+            }
+        }
+    }
+
+    // Category header jump list: one submenu entry per app + pin/unpin all.
+    Component {
+        id: catMenuComp
+
+        PlasmaExtras.Menu {
+            id: catMenu
+            placement: PlasmaExtras.Menu.TopPosedLeftAlignedPopup
+            onStatusChanged: if (status === PlasmaExtras.Menu.Closed) catMenu.destroy()
+        }
+    }
+
+    Component {
+        id: catFavItemComp
+
+        PlasmaExtras.MenuItem {
+            id: catFavItem
+
+            required property var apps
+            required property bool fav
+            text: fav ? i18n("Unpin Category from Start") : i18n("Pin Category to Start")
+            icon: fav ? "window-pin" : "pin"
+            onClicked: {
+                const fm = rootModel.systemFavoritesModel;
+                for (const app of apps) {
+                    if (!app.fid) {
+                        continue;
+                    }
+                    if (fav) {
+                        if (fm.isFavorite(app.fid)) {
+                            fm.removeFavorite(app.fid);
+                        }
+                    } else if (!fm.isFavorite(app.fid)) {
+                        fm.addFavorite(app.fid);
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: catAppsItemComp
+
+        PlasmaExtras.MenuItem {
+            id: catAppsItem
+
+            required property var apps
+            text: i18np("%1 application", "%1 applications", apps.length)
+            icon: "view-list-details"
+            readonly property PlasmaExtras.Menu submenu: PlasmaExtras.Menu {
+                visualParent: catAppsItem.action
+            }
+        }
+    }
+
+    Component {
+        id: catAppItemComp
+
+        PlasmaExtras.MenuItem {
+            id: catAppItem
+
+            required property var app
+            required property var subModel
+            text: app.display
+            icon: app.icon
+            onClicked: {
+                subModel.trigger(app.row, "", null);
+                Plasmoid.expanded = false;
+            }
+        }
+    }
+
+    // Kicker role ids (actionlist.h): DisplayRole=0, DecorationRole=1,
+    // DescriptionRole=257, FavoriteIdRole=259, ActionListRole=265.
+    function openCategoryMenu(rowIdx, visualItem) {
+        const sub = menu.subModelFor(rowIdx);
+        if (!sub) {
+            return;
+        }
+        const fm = rootModel.systemFavoritesModel;
+        const apps = [];
+        let allFav = true;
+        for (let i = 0; i < sub.count; ++i) {
+            const idx = sub.index(i, 0);
+            const fid = String(sub.data(idx, 259) ?? "");
+            if (fid === "" || !fm.isFavorite(fid)) {
+                allFav = false;
+            }
+            apps.push({
+                row: i,
+                display: String(sub.data(idx, 0) ?? ""),
+                icon: sub.data(idx, 1) ?? "",
+                fid: fid
+            });
+        }
+        if (apps.length === 0) {
+            allFav = false;
+        }
+        const m = catMenuComp.createObject(visualItem, { visualParent: visualItem });
+        if (!m) {
+            return;
+        }
+        catFavItemComp.createObject(m, { apps: apps, fav: allFav });
+        sepComp.createObject(m);
+        if (apps.length > 0) {
+            const subItem = catAppsItemComp.createObject(m, { apps: apps });
+            for (const app of apps) {
+                catAppItemComp.createObject(subItem.submenu, { app: app, subModel: sub });
+            }
+        }
+        m.openRelative();
+    }
+
+    // Build a menu from Kicker's own action list (same mechanism as the
+    // Kicker applet's ActionMenu.qml: MenuItems created as children of the Menu).
+    function openJumpMenu(favoriteId, actions, srcModel, srcRow, visualItem) {
+        const fid = favoriteId || "";
+        const fav = fid !== "" && rootModel.systemFavoritesModel.isFavorite(fid);
+        const m = jumpMenuComp.createObject(visualItem, {
+            visualParent: visualItem,
+            fid: fid,
+            fav: fav,
+            srcModel: srcModel,
+            srcRow: srcRow
+        });
+        if (!m) {
+            return;
+        }
+        if (fid !== "") {
+            favActionComp.createObject(m, { fid: fid, fav: fav });
+        }
+        const list = actions || [];
+        if (list.length > 0) {
+            if (fid !== "") {
+                sepComp.createObject(m);
+            }
+            fillActionMenu(m, list, srcModel, srcRow);
+        }
+        m.openRelative();
+    }
+
+    // Actions with subActions (e.g. the activity list for favourites) become
+    // submenu entries; same recursion as Kicker's ActionMenu.qml.
+    function fillActionMenu(menuObj, actions, srcModel, srcRow) {
+        for (const a of actions) {
+            if (!a) {
+                continue;
+            }
+            if (a.subActions) {
+                const sub = submenuItemComp.createObject(menuObj, { actionItem: a });
+                fillActionMenu(sub.submenu, a.subActions, srcModel, srcRow);
+            } else if (a.type === "separator") {
+                sepComp.createObject(menuObj);
+            } else {
+                actionItemComp.createObject(menuObj, { actionItem: a, srcModel: srcModel, srcRow: srcRow });
+            }
+        }
+    }
+
+    function reorderFavorite(from, to) {
+        const model = rootModel.systemFavoritesModel;
+        if (!model || model.count < 2) {
+            return;
+        }
+        const target = Math.max(0, Math.min(model.count - 1, to));
+        if (from === target) {
+            return;
+        }
+        model.moveRow(from, target);
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: Kirigami.Theme.backgroundColor
+        radius: Kirigami.Units.smallSpacing
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: Kirigami.Units.smallSpacing
+            spacing: Kirigami.Units.smallSpacing
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: Kirigami.Units.smallSpacing
+
+                // Sidebar: All Applications + categories.
+                ListView {
+                    id: categoryList
+
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 11
+                    Layout.fillHeight: true
+                    clip: true
+                    model: rootModel
+                    currentIndex: menu.selectedCategory
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    delegate: Item {
+                        id: catRow
+
+                        required property int index
+                        required property var model
+
+                        readonly property bool separator: String(catRow.model.display ?? "") === ""
+
+                        width: categoryList.width
+                        height: separator ? Kirigami.Units.smallSpacing : Kirigami.Units.gridUnit * 1.8
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Kirigami.Units.smallSpacing
+                            color: catRow.ListView.isCurrentItem ? Kirigami.Theme.highlightColor : "transparent"
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Kirigami.Units.smallSpacing
+                            anchors.rightMargin: Kirigami.Units.smallSpacing
+                            spacing: Kirigami.Units.smallSpacing
+                            visible: !catRow.separator
+
+                            Kirigami.Icon {
+                                source: catRow.model.decoration ?? ""
+                                fallback: "applications-other"
+                                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                                Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                            }
+
+                            QQC.Label {
+                                Layout.fillWidth: true
+                                text: catRow.model.display ?? ""
+                                elide: Text.ElideRight
+                                color: catRow.ListView.isCurrentItem ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: !catRow.separator
+                            hoverEnabled: true
+                            onClicked: menu.selectCategory(catRow.index)
+                            onContainsMouseChanged: if (containsMouse && !catRow.separator) {
+                                categoryList.currentIndex = catRow.index;
+                            }
+                        }
+                    }
+                }
+
+                // Left: search over the selected category.
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+                        visible: menu.inCategory || menu.path.length > 1
+
+                        PlasmaComponents.ToolButton {
+                            icon.name: "go-previous"
+                            display: QQC.AbstractButton.IconOnly
+                            text: i18n("Back")
+                            QQC.ToolTip.text: menu.path.length > 1 ? i18n("Up one level") : i18n("Back to All Applications")
+                            QQC.ToolTip.visible: hovered
+                            onClicked: menu.goBack()
+                        }
+
+                        QQC.Label {
+                            Layout.fillWidth: true
+                            text: menu.currentLabel
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    PlasmaComponents.TextField {
+                        id: search
+
+                        Layout.fillWidth: true
+                        placeholderText: i18n("Type to search")
+                        activeFocusOnTab: true
+
+                        Keys.onDownPressed: appList.incrementCurrentIndex()
+                        Keys.onUpPressed: appList.decrementCurrentIndex()
+                        Keys.onReturnPressed: menu.launchCurrent()
+                        Keys.onEnterPressed: menu.launchCurrent()
+                        Keys.onEscapePressed: Plasmoid.expanded = false
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+
+                        ListView {
+                            id: appList
+
+                            anchors.fill: parent
+                            clip: true
+                            model: filtered
+                            currentIndex: count > 0 ? 0 : -1
+                            boundsBehavior: Flickable.StopAtBounds
+
+                            delegate: Item {
+                                id: row
+
+                                required property int index
+                                required property var model
+
+                                readonly property int srcRow: menu.sourceRowFor(appList, index)
+                                readonly property bool isCategory: menu.subModelFor(srcRow) !== null
+
+                                width: appList.width
+                                height: Kirigami.Units.gridUnit * 2
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: Kirigami.Units.smallSpacing
+                                    color: row.ListView.isCurrentItem ? Kirigami.Theme.highlightColor : "transparent"
+                                }
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Kirigami.Units.smallSpacing
+                                    anchors.rightMargin: Kirigami.Units.smallSpacing
+                                    spacing: Kirigami.Units.smallSpacing
+
+                                    Kirigami.Icon {
+                                        source: row.model.decoration ?? ""
+                                        fallback: "application-x-executable"
+                                        Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                                        Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                                    }
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 0
+
+                                        QQC.Label {
+                                            Layout.fillWidth: true
+                                            text: row.model.display ?? ""
+                                            elide: Text.ElideRight
+                                            color: row.ListView.isCurrentItem ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                                        }
+
+                                        QQC.Label {
+                                            Layout.fillWidth: true
+                                            visible: !row.isCategory && text.length > 0
+                                            text: row.model.description ?? ""
+                                            elide: Text.ElideRight
+                                            opacity: 0.7
+                                            font: Kirigami.Theme.smallFont
+                                            color: row.ListView.isCurrentItem ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                                        }
+                                    }
+
+                                    Kirigami.Icon {
+                                        visible: row.isCategory
+                                        source: "go-next"
+                                        Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                                        Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                                        opacity: 0.7
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: hover
+
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    onClicked: function(mouse) {
+                                        if (mouse.button === Qt.RightButton) {
+                                            if (row.isCategory) {
+                                                menu.openCategoryMenu(row.srcRow, row);
+                                            } else {
+                                                menu.openJumpMenu(row.model.favoriteId ?? "", row.model.actionList, menu.currentModel, row.srcRow, row);
+                                            }
+                                            return;
+                                        }
+                                        appList.currentIndex = row.index;
+                                        if (row.isCategory) {
+                                            menu.enterSubcategory(row.srcRow);
+                                        } else {
+                                            menu.launch(row.srcRow);
+                                        }
+                                    }
+                                    onContainsMouseChanged: if (containsMouse) {
+                                        appList.currentIndex = row.index;
+                                    }
+                                }
+                            }
+                        }
+
+                        QQC.Label {
+                            anchors.centerIn: parent
+                            visible: appList.count === 0
+                            text: i18n("No applications found")
+                            opacity: 0.7
+                        }
+                    }
+                }
+
+                // Right: the pinned tiles, from Plasma's own launcher favourites.
+                ColumnLayout {
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 15
+                    Layout.fillHeight: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC.Label {
+                        text: i18n("Pinned")
+                        font: Kirigami.Theme.smallFont
+                        opacity: 0.7
+                    }
+
+                    GridView {
+                        id: tileGrid
+
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        cellWidth: width / 3
+                        cellHeight: cellWidth
+                        model: rootModel.systemFavoritesModel
+                        boundsBehavior: Flickable.StopAtBounds
+
+                        delegate: Tile {
+                            width: tileGrid.cellWidth
+                            height: tileGrid.cellHeight
+                            contextMenuHandler: function(favoriteId, item) {
+                                menu.openJumpMenu(favoriteId, [], null, -1, item);
+                            }
+                            reorderHandler: function(from, to) {
+                                menu.reorderFavorite(from, to);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Footer: session actions (Lock / Suspend / Log Out / Restart / Shut Down).
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+
+                QQC.Label {
+                    Layout.fillWidth: true
+                    text: i18np("%1 application", "%1 applications", appList.count)
+                    font: Kirigami.Theme.smallFont
+                    opacity: 0.6
+                    elide: Text.ElideRight
+                }
+
+                PlasmaComponents.ToolButton {
+                    visible: session.canLock
+                    icon.name: "system-lock-screen"
+                    display: QQC.AbstractButton.IconOnly
+                    text: i18n("Lock")
+                    QQC.ToolTip.text: i18n("Lock Screen")
+                    QQC.ToolTip.visible: hovered
+                    onClicked: session.lock()
+                }
+                PlasmaComponents.ToolButton {
+                    visible: session.canSuspend
+                    icon.name: "system-suspend"
+                    display: QQC.AbstractButton.IconOnly
+                    text: i18n("Suspend")
+                    QQC.ToolTip.text: i18n("Suspend")
+                    QQC.ToolTip.visible: hovered
+                    onClicked: session.suspend()
+                }
+                PlasmaComponents.ToolButton {
+                    visible: session.canLogout
+                    icon.name: "system-log-out"
+                    display: QQC.AbstractButton.IconOnly
+                    text: i18n("Log Out")
+                    QQC.ToolTip.text: i18n("Log Out")
+                    QQC.ToolTip.visible: hovered
+                    onClicked: session.requestLogout()
+                }
+                PlasmaComponents.ToolButton {
+                    visible: session.canReboot
+                    icon.name: "system-reboot"
+                    display: QQC.AbstractButton.IconOnly
+                    text: i18n("Restart")
+                    QQC.ToolTip.text: i18n("Restart")
+                    QQC.ToolTip.visible: hovered
+                    onClicked: session.requestReboot()
+                }
+                PlasmaComponents.ToolButton {
+                    visible: session.canShutdown
+                    icon.name: "system-shutdown"
+                    display: QQC.AbstractButton.IconOnly
+                    text: i18n("Shut Down")
+                    QQC.ToolTip.text: i18n("Shut Down")
+                    QQC.ToolTip.visible: hovered
+                    onClicked: session.requestShutdown()
+                }
+            }
+        }
+    }
+}
