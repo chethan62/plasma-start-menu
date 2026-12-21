@@ -103,3 +103,8 @@ Requires Plasma 6 (`org.kde.plasma.private.kicker`, `org.kde.plasma.private.sess
 `org.kde.kitemmodels`, `org.kde.kirigami`, `org.kde.coreaddons`, `org.kde.kcmutils`).
 
 License: MIT (see LICENSE).
+
+## Translations
+
+All user-visible strings use `i18n()`/`i18np()`. Regenerate the template with
+`sh scripts/extract-i18n.sh` (`po/template.pot`).

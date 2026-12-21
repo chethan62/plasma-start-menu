@@ -1,0 +1,208 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-21 13:53+0530\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: contents/ui/configGeneral.qml:21
+msgid "Favorites:"
+msgstr ""
+
+#: contents/ui/configGeneral.qml:22 contents/ui/configGeneral.qml:27
+msgid "Grid"
+msgstr ""
+
+#: contents/ui/configGeneral.qml:22 contents/ui/configGeneral.qml:27
+msgid "List"
+msgstr ""
+
+#: contents/ui/configGeneral.qml:26
+msgid "Applications:"
+msgstr ""
+
+#: contents/ui/configGeneral.qml:31
+msgid "Sort alphabetically"
+msgstr ""
+
+#: contents/ui/configGeneral.qml:35
+msgid "Compact list"
+msgstr ""
+
+#: contents/ui/configGeneral.qml:39
+msgid "Sidebar on the right"
+msgstr ""
+
+#: contents/ui/configGeneral.qml:43
+msgid "Switch category on hover"
+msgstr ""
+
+#: contents/ui/configGeneral.qml:47
+msgid "Show pinned panel"
+msgstr ""
+
+#: contents/ui/configGeneral.qml:51
+msgid "Show category sidebar"
+msgstr ""
+
+#: contents/ui/HeaderBar.qml:36 contents/ui/HeaderBar.qml:37
+msgid "User Settings"
+msgstr ""
+
+#: contents/ui/HeaderBar.qml:60
+msgid "Type to search"
+msgstr ""
+
+#: contents/ui/HeaderBar.qml:61
+msgid "Search applications"
+msgstr ""
+
+#: contents/ui/HeaderBar.qml:82
+msgid "Clear search"
+msgstr ""
+
+#: contents/ui/HeaderBar.qml:95
+msgid "Configure…"
+msgstr ""
+
+#: contents/ui/HeaderBar.qml:106
+msgid "Keep Open"
+msgstr ""
+
+#: contents/ui/JumpBar.qml:28
+msgid "Jump to %1"
+msgstr ""
+
+#: contents/ui/Menu.qml:205
+msgid "All Applications"
+msgstr ""
+
+#: contents/ui/Menu.qml:206 contents/ui/Menu.qml:793 contents/ui/Menu.qml:863
+#: contents/ui/Menu.qml:1062
+msgid "Applications"
+msgstr ""
+
+#: contents/ui/Menu.qml:235
+msgid "Category"
+msgstr ""
+
+#: contents/ui/Menu.qml:386
+msgid "Unpin from Start"
+msgstr ""
+
+#: contents/ui/Menu.qml:386
+msgid "Pin to Start"
+msgstr ""
+
+#: contents/ui/Menu.qml:461
+msgid "Unpin Category from Start"
+msgstr ""
+
+#: contents/ui/Menu.qml:461
+msgid "Pin Category to Start"
+msgstr ""
+
+#: contents/ui/Menu.qml:488 contents/ui/Menu.qml:1079
+msgid "%1 application"
+msgid_plural "%1 applications"
+msgstr[0] ""
+msgstr[1] ""
+
+#: contents/ui/Menu.qml:670
+msgid "Categories"
+msgstr ""
+
+#: contents/ui/Menu.qml:762
+msgid "Back"
+msgstr ""
+
+#: contents/ui/Menu.qml:763
+msgid "Up one level"
+msgstr ""
+
+#: contents/ui/Menu.qml:763
+msgid "Back to All Applications"
+msgstr ""
+
+#: contents/ui/Menu.qml:923
+msgid "Searching…"
+msgstr ""
+
+#: contents/ui/Menu.qml:923
+msgid "No results"
+msgstr ""
+
+#: contents/ui/Menu.qml:924
+msgid "No applications found"
+msgstr ""
+
+#: contents/ui/Menu.qml:941 contents/ui/Menu.qml:958 contents/ui/Menu.qml:1006
+msgid "Pinned"
+msgstr ""
+
+#: contents/ui/Menu.qml:1063 contents/ui/PlacesPane.qml:55
+msgid "Places"
+msgstr ""
+
+#: contents/ui/Menu.qml:1069
+msgid "%1 item"
+msgid_plural "%1 items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: contents/ui/Menu.qml:1090
+msgid "Lock"
+msgstr ""
+
+#: contents/ui/Menu.qml:1091
+msgid "Lock Screen"
+msgstr ""
+
+#: contents/ui/Menu.qml:1099 contents/ui/Menu.qml:1100
+msgid "Suspend"
+msgstr ""
+
+#: contents/ui/Menu.qml:1108 contents/ui/Menu.qml:1109
+msgid "Log Out"
+msgstr ""
+
+#: contents/ui/Menu.qml:1117 contents/ui/Menu.qml:1118
+msgid "Restart"
+msgstr ""
+
+#: contents/ui/Menu.qml:1126 contents/ui/Menu.qml:1127
+msgid "Shut Down"
+msgstr ""
+
+#: contents/ui/PlacesPane.qml:37
+msgid "Computer"
+msgstr ""
+
+#: contents/ui/PlacesPane.qml:38
+msgid "History"
+msgstr ""
+
+#: contents/ui/PlacesPane.qml:39
+msgid "Frequently Used"
+msgstr ""
+
+#: contents/ui/PlacesPane.qml:161
+msgid "Nothing here yet"
+msgstr ""
+
+#: contents/config/config.qml:6
+msgid "General"
+msgstr ""

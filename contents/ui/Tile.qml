@@ -35,7 +35,9 @@ Item {
         radius: 8
         color: Qt.lighter(Kirigami.Theme.highlightColor, mouse.containsMouse && !mouse.dragging ? 1.08 : 1)
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, mouse.containsMouse ? 0.35 : 0.14)
+        border.color: Qt.rgba(Kirigami.Theme.highlightedTextColor.r,
+            Kirigami.Theme.highlightedTextColor.g, Kirigami.Theme.highlightedTextColor.b,
+            mouse.containsMouse ? 0.35 : 0.14)
         opacity: mouse.dragging ? 0.85 : 1
         scale: mouse.dragging ? 1.06 : (mouse.pressed ? 0.97 : 1)
         z: mouse.dragging ? 1 : 0
