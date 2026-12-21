@@ -12,6 +12,8 @@ KCM.SimpleKCM {
     property alias cfg_compactMode: compactMode.checked
     property alias cfg_paneSwap: paneSwap.checked
     property alias cfg_switchCategoryOnHover: switchCategoryOnHover.checked
+    property alias cfg_showPinned: showPinned.checked
+    property alias cfg_showSidebar: showSidebar.checked
 
     Kirigami.FormLayout {
         QQC2.ComboBox {
@@ -39,6 +41,14 @@ KCM.SimpleKCM {
         QQC2.CheckBox {
             id: switchCategoryOnHover
             text: i18n("Switch category on hover")
+        }
+        QQC2.CheckBox {
+            id: showPinned
+            text: i18n("Show pinned panel")
+        }
+        QQC2.CheckBox {
+            id: showSidebar
+            text: i18n("Show category sidebar")
         }
     }
 }

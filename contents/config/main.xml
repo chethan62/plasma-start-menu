@@ -9,5 +9,7 @@
     <entry name="compactMode" type="Bool"><default>false</default></entry>
     <entry name="paneSwap" type="Bool"><default>false</default></entry>
     <entry name="switchCategoryOnHover" type="Bool"><default>false</default></entry>
+    <entry name="showPinned" type="Bool"><default>true</default></entry>
+    <entry name="showSidebar" type="Bool"><default>true</default></entry>
   </group>
 </kcfg>

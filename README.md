@@ -31,7 +31,8 @@ with the full feature set of Plasma's Kickoff launcher.
 - **Settings** (gear in the header, `contents/ui/configGeneral.qml`):
   Favorites display (Grid / List), Applications display (Grid / List), sort
   alphabetically, compact list, sidebar on the right (pane swap), switch
-  category on hover — same per-page display options as Kickoff.
+  category on hover, show pinned panel, show category sidebar — same
+  per-page display options as Kickoff plus Windows 11-style section toggles.
 - **Jump lists**: right-click an app for Pin/Unpin to Start plus Kicker's action
   list (Open New Window, Show in File Manager, Add to Desktop/Panel, recent
   documents, activity submenus, …). Right-click a subcategory to pin/unpin all

@@ -657,7 +657,7 @@ Item {
                 // Sidebar: All Applications + categories.
                 ListView {
                     id: categoryList
-                    visible: !menu.placesMode && !menu.searching
+                    visible: !menu.placesMode && !menu.searching && cfg.showSidebar !== false
 
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 11
                     Layout.fillHeight: true
@@ -734,7 +734,7 @@ Item {
 
                 // Subtle Fluent separator between sidebar and content
                 Rectangle {
-                    visible: !menu.placesMode && !menu.searching
+                    visible: !menu.placesMode && !menu.searching && cfg.showSidebar !== false
                     Layout.fillHeight: true
                     Layout.preferredWidth: 1
                     Layout.topMargin: 4
@@ -931,7 +931,7 @@ Item {
                 ColumnLayout {
                     id: pinnedColumn
 
-                    visible: !menu.placesMode && !menu.searching
+                    visible: !menu.placesMode && !menu.searching && cfg.showPinned !== false
                     implicitWidth: Kirigami.Units.gridUnit * 15
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 15
                     Layout.fillHeight: true
