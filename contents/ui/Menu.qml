@@ -762,138 +762,31 @@ Item {
                                 policy: QQC.ScrollBar.AsNeeded
                             }
 
-                            delegate: Item {
-                                id: row
-
-                                required property int index
-                                required property var model
-
-                                property bool dragging: false
-                                property bool dragMoved: false
-                                property bool suppressClick: false
-                                property real dragStartX: 0
-                                property real dragStartY: 0
-
-                                readonly property int srcRow: menu.searching ? index : menu.sourceRowFor(appList, index)
-                                readonly property bool isCategory: menu.searching ? false : menu.subModelFor(srcRow) !== null
-
-                                width: appList.width
-                                height: Kirigami.Units.gridUnit * (menu.compact ? 1.5 : 2)
-                                opacity: row.dragging ? 0.6 : 1
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: 6
-                                    color: row.ListView.isCurrentItem ? Kirigami.Theme.highlightColor : "transparent"
-                                }
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: Kirigami.Units.smallSpacing
-                                    anchors.rightMargin: Kirigami.Units.smallSpacing
-                                    spacing: Kirigami.Units.smallSpacing
-
-                                    Kirigami.Icon {
-                                        source: row.model.decoration ?? ""
-                                        fallback: "application-x-executable"
-                                        Layout.preferredWidth: menu.compact ? Kirigami.Units.iconSizes.small : Kirigami.Units.iconSizes.smallMedium
-                                        Layout.preferredHeight: menu.compact ? Kirigami.Units.iconSizes.small : Kirigami.Units.iconSizes.smallMedium
-                                    }
-
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 0
-
-                                        QQC.Label {
-                                            Layout.fillWidth: true
-                                            text: row.model.display ?? ""
-                                            font.weight: Font.Medium
-                                            elide: Text.ElideRight
-                                            color: row.ListView.isCurrentItem ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-                                        }
-
-                                        QQC.Label {
-                                            Layout.fillWidth: true
-                                            visible: !row.isCategory && !menu.compact && text.length > 0
-                                            text: row.model.description ?? ""
-                                            elide: Text.ElideRight
-                                            opacity: 0.7
-                                            font: Kirigami.Theme.smallFont
-                                            color: row.ListView.isCurrentItem ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-                                        }
-                                    }
-
-                                    Kirigami.Icon {
-                                        visible: row.isCategory
-                                        source: "go-next"
-                                        Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                                        Layout.preferredHeight: Kirigami.Units.iconSizes.small
-                                        opacity: 0.7
+                            delegate: AppRow {
+                                compact: menu.compact
+                                srcRow: menu.searching ? index : menu.sourceRowFor(appList, index)
+                                isCategory: menu.searching ? false : menu.subModelFor(srcRow) !== null
+                                activateHandler: function(srcRow, isCategory) {
+                                    if (isCategory) {
+                                        menu.enterSubcategory(srcRow);
+                                    } else {
+                                        menu.launch(srcRow);
                                     }
                                 }
-
-                                MouseArea {
-                                    id: hover
-
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                    QQC.ToolTip.text: row.model.description
-                                        ? (row.model.display + " — " + row.model.description)
-                                        : (row.model.display ?? "")
-                                    QQC.ToolTip.visible: hover.containsMouse && !row.isCategory && !row.dragging
-                                    onPressed: function(mouse) {
-                                        if (mouse.button === Qt.LeftButton) {
-                                            row.dragging = false;
-                                            row.dragMoved = false;
-                                            row.suppressClick = false;
-                                            row.dragStartX = mouse.x;
-                                            row.dragStartY = mouse.y;
-                                        }
+                                contextMenuHandler: function(index, srcRow, isCategory, item) {
+                                    if (isCategory) {
+                                        menu.openCategoryMenu(srcRow, item);
+                                    } else if (menu.searching) {
+                                        menu.openJumpMenu(item.model.favoriteId ?? "", item.model.actionList ?? [], menu.searchMatches, srcRow, item);
+                                    } else {
+                                        menu.openJumpMenu(item.model.favoriteId ?? "", item.model.actionList, menu.listModel, srcRow, item);
                                     }
-                                    onPositionChanged: function(mouse) {
-                                        if (pressed && !row.isCategory && !row.dragMoved
-                                            && (Math.abs(mouse.x - row.dragStartX) + Math.abs(mouse.y - row.dragStartY)) > 12) {
-                                            const fid = String(row.model.favoriteId ?? "");
-                                            if (fid !== "") {
-                                                row.dragMoved = true;
-                                                row.dragging = true;
-                                                menu.dragFavoriteId = fid;
-                                            }
-                                        }
-                                    }
-                                    onReleased: function(mouse) {
-                                        if (row.dragMoved) {
-                                            row.dragging = false;
-                                            row.suppressClick = true;
-                                            menu.dropOnPinned(row, mouse.x, mouse.y);
-                                        }
-                                    }
-                                    onClicked: function(mouse) {
-                                        if (mouse.button === Qt.RightButton) {
-                                            if (row.isCategory) {
-                                                menu.openCategoryMenu(row.srcRow, row);
-                                            } else if (menu.searching) {
-                                                menu.openJumpMenu(row.model.favoriteId ?? "", row.model.actionList ?? [], menu.searchMatches, row.srcRow, row);
-                                            } else {
-                                                menu.openJumpMenu(row.model.favoriteId ?? "", row.model.actionList, menu.listModel, row.srcRow, row);
-                                            }
-                                            return;
-                                        }
-                                        if (row.suppressClick) {
-                                            row.suppressClick = false;
-                                            return;
-                                        }
-                                        appList.currentIndex = row.index;
-                                        if (row.isCategory) {
-                                            menu.enterSubcategory(row.srcRow);
-                                        } else {
-                                            menu.launch(row.srcRow);
-                                        }
-                                    }
-                                    onContainsMouseChanged: if (containsMouse) {
-                                        appList.currentIndex = row.index;
-                                    }
+                                }
+                                dragStartHandler: function(fid) {
+                                    menu.dragFavoriteId = fid;
+                                }
+                                dropHandler: function(item, x, y) {
+                                    menu.dropOnPinned(item, x, y);
                                 }
                             }
                         }
@@ -915,116 +808,30 @@ Item {
                                 policy: QQC.ScrollBar.AsNeeded
                             }
 
-                            delegate: Item {
-                                id: grow
-
-                                required property int index
-                                required property var model
-
-                                property bool dragging: false
-                                property bool dragMoved: false
-                                property bool suppressClick: false
-                                property real dragStartX: 0
-                                property real dragStartY: 0
-
-                                readonly property int srcRow: menu.searching ? index : menu.sourceRowFor(appGrid, index)
-                                readonly property bool isCategory: menu.searching ? false : menu.subModelFor(srcRow) !== null
-
-                                width: appGrid.cellWidth
-                                height: appGrid.cellHeight
-                                opacity: grow.dragging ? 0.6 : 1
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    anchors.margins: Kirigami.Units.smallSpacing / 2
-                                    radius: 6
-                                    color: grow.ListView.isCurrentItem ? Kirigami.Theme.highlightColor : "transparent"
-                                }
-
-                                ColumnLayout {
-                                    anchors.fill: parent
-                                    anchors.margins: Kirigami.Units.smallSpacing
-                                    spacing: Kirigami.Units.smallSpacing / 2
-
-                                    Kirigami.Icon {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        Layout.preferredWidth: Kirigami.Units.iconSizes.medium
-                                        Layout.preferredHeight: Kirigami.Units.iconSizes.medium
-                                        source: grow.model.decoration ?? ""
-                                        fallback: "application-x-executable"
-                                    }
-
-                                    QQC.Label {
-                                        Layout.fillWidth: true
-                                        horizontalAlignment: Text.AlignHCenter
-                                        text: grow.model.display ?? ""
-                                        elide: Text.ElideRight
-                                        maximumLineCount: 2
-                                        wrapMode: Text.Wrap
-                                        font.pointSize: Kirigami.Theme.smallFont.pointSize
-                                        color: grow.ListView.isCurrentItem ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                            delegate: AppTile {
+                                srcRow: menu.searching ? index : menu.sourceRowFor(appGrid, index)
+                                isCategory: menu.searching ? false : menu.subModelFor(srcRow) !== null
+                                activateHandler: function(srcRow, isCategory) {
+                                    if (isCategory) {
+                                        menu.enterSubcategory(srcRow);
+                                    } else {
+                                        menu.launch(srcRow);
                                     }
                                 }
-
-                                MouseArea {
-                                    id: ghover
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                    QQC.ToolTip.text: grow.model.display ?? ""
-                                    QQC.ToolTip.visible: ghover.containsMouse && !grow.dragging
-                                    onPressed: function(mouse) {
-                                        if (mouse.button === Qt.LeftButton) {
-                                            grow.dragging = false;
-                                            grow.dragMoved = false;
-                                            grow.suppressClick = false;
-                                            grow.dragStartX = mouse.x;
-                                            grow.dragStartY = mouse.y;
-                                        }
+                                contextMenuHandler: function(index, srcRow, isCategory, item) {
+                                    if (isCategory) {
+                                        menu.openCategoryMenu(srcRow, item);
+                                    } else if (menu.searching) {
+                                        menu.openJumpMenu(item.model.favoriteId ?? "", item.model.actionList ?? [], menu.searchMatches, srcRow, item);
+                                    } else {
+                                        menu.openJumpMenu(item.model.favoriteId ?? "", item.model.actionList, menu.listModel, srcRow, item);
                                     }
-                                    onPositionChanged: function(mouse) {
-                                        if (pressed && !grow.isCategory && !grow.dragMoved
-                                            && (Math.abs(mouse.x - grow.dragStartX) + Math.abs(mouse.y - grow.dragStartY)) > 12) {
-                                            const fid = String(grow.model.favoriteId ?? "");
-                                            if (fid !== "") {
-                                                grow.dragMoved = true;
-                                                grow.dragging = true;
-                                                menu.dragFavoriteId = fid;
-                                            }
-                                        }
-                                    }
-                                    onReleased: function(mouse) {
-                                        if (grow.dragMoved) {
-                                            grow.dragging = false;
-                                            grow.suppressClick = true;
-                                            menu.dropOnPinned(grow, mouse.x, mouse.y);
-                                        }
-                                    }
-                                    onClicked: function(mouse) {
-                                        if (mouse.button === Qt.RightButton) {
-                                            if (grow.isCategory) {
-                                                menu.openCategoryMenu(grow.srcRow, grow);
-                                            } else if (menu.searching) {
-                                                menu.openJumpMenu(grow.model.favoriteId ?? "", grow.model.actionList ?? [], menu.searchMatches, grow.srcRow, grow);
-                                            } else {
-                                                menu.openJumpMenu(grow.model.favoriteId ?? "", grow.model.actionList, menu.listModel, grow.srcRow, grow);
-                                            }
-                                            return;
-                                        }
-                                        if (grow.suppressClick) {
-                                            grow.suppressClick = false;
-                                            return;
-                                        }
-                                        appGrid.currentIndex = grow.index;
-                                        if (grow.isCategory) {
-                                            menu.enterSubcategory(grow.srcRow);
-                                        } else {
-                                            menu.launch(grow.srcRow);
-                                        }
-                                    }
-                                    onContainsMouseChanged: if (containsMouse) {
-                                        appGrid.currentIndex = grow.index;
-                                    }
+                                }
+                                dragStartHandler: function(fid) {
+                                    menu.dragFavoriteId = fid;
+                                }
+                                dropHandler: function(item, x, y) {
+                                    menu.dropOnPinned(item, x, y);
                                 }
                             }
                         }

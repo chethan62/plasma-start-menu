@@ -53,6 +53,8 @@ with the full feature set of Plasma's Kickoff launcher.
 - `contents/ui/Menu.qml` — popup layout, models, actions and list glue.
 - `contents/ui/HeaderBar.qml` — avatar/user name, search field, clear/configure/pin buttons.
 - `contents/ui/PlacesPane.qml` — Places tab: Computer/History/Frequently Used sub-tabs + list.
+- `contents/ui/AppRow.qml` — Applications-list row (category/app, search, drag-to-pin).
+- `contents/ui/AppTile.qml` — Applications-grid cell (category/app, search, drag-to-pin).
 - `contents/ui/PinnedRow.qml` — Pinned-list row (launch / context / drag-reorder).
 - `contents/ui/Tile.qml` — Pinned-grid tile (drag-reorder / unpin / launch).
 - `contents/ui/JumpBar.qml` — A–Z letter index.
