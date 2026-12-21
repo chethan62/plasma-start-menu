@@ -328,7 +328,35 @@ Item {
         if (index < 0 || index >= v.count) {
             return;
         }
-        menu.launch(menu.searching ? index : menu.sourceRowFor(v, index));
+        const src = menu.searching ? index : menu.sourceRowFor(v, index);
+        if (!menu.searching && menu.subModelFor(src) !== null) {
+            menu.enterSubcategory(src);
+        } else {
+            menu.launch(src);
+        }
+    }
+
+    function contextCurrent() {
+        const v = menu.activeView();
+        const item = v ? v.currentItem : null;
+        if (!item) {
+            return;
+        }
+        if (item.isCategory) {
+            menu.openCategoryMenu(item.srcRow, item);
+        } else if (menu.searching) {
+            menu.openJumpMenu(item.model.favoriteId ?? "", item.model.actionList ?? [], menu.searchMatches, item.srcRow, item);
+        } else {
+            menu.openJumpMenu(item.model.favoriteId ?? "", item.model.actionList, menu.listModel, item.srcRow, item);
+        }
+    }
+
+    function escapeList() {
+        if (menu.path.length > 0 || menu.inCategory) {
+            menu.goBack();
+        } else {
+            Plasmoid.expanded = false;
+        }
     }
 
     // ------------------------------------------------------------ jump lists
@@ -637,12 +665,22 @@ Item {
                     model: rootModel
                     currentIndex: menu.selectedCategory
                     boundsBehavior: Flickable.StopAtBounds
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.List
+                    Accessible.name: i18n("Categories")
+                    Keys.onReturnPressed: if (categoryList.currentIndex >= 0) menu.selectCategory(categoryList.currentIndex)
+                    Keys.onEnterPressed: if (categoryList.currentIndex >= 0) menu.selectCategory(categoryList.currentIndex)
 
                     delegate: Item {
                         id: catRow
 
                         required property int index
                         required property var model
+
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: catRow.model.display ?? ""
+                        Accessible.focusable: true
+                        Accessible.focused: catRow.ListView.isCurrentItem
 
                         readonly property bool separator: String(catRow.model.display ?? "") === ""
 
@@ -750,6 +788,22 @@ Item {
                             currentIndex: count > 0 ? 0 : -1
                             boundsBehavior: Flickable.StopAtBounds
 
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.List
+                            Accessible.name: i18n("Applications")
+                            Keys.onReturnPressed: menu.launchCurrent()
+                            Keys.onEnterPressed: menu.launchCurrent()
+                            Keys.onPressed: function(event) {
+                                if (event.key === Qt.Key_Menu) {
+                                    menu.contextCurrent();
+                                    event.accepted = true;
+                                } else if (event.key === Qt.Key_Escape) {
+                                    menu.escapeList();
+                                    event.accepted = true;
+                                }
+                            }
+
+
                             // Section headers: search results grouped by runner
                             // (Applications / System Settings / …) via the
                             // matches model's group role; unsorted browsing
@@ -803,6 +857,22 @@ Item {
                             cellHeight: cellWidth
                             currentIndex: count > 0 ? 0 : -1
                             boundsBehavior: Flickable.StopAtBounds
+
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.List
+                            Accessible.name: i18n("Applications")
+                            Keys.onReturnPressed: menu.launchCurrent()
+                            Keys.onEnterPressed: menu.launchCurrent()
+                            Keys.onPressed: function(event) {
+                                if (event.key === Qt.Key_Menu) {
+                                    menu.contextCurrent();
+                                    event.accepted = true;
+                                } else if (event.key === Qt.Key_Escape) {
+                                    menu.escapeList();
+                                    event.accepted = true;
+                                }
+                            }
+
 
                             QQC.ScrollBar.vertical: QQC.ScrollBar {
                                 policy: QQC.ScrollBar.AsNeeded
@@ -883,6 +953,20 @@ Item {
                         clip: true
                         model: rootModel.systemFavoritesModel
                         boundsBehavior: Flickable.StopAtBounds
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.List
+                        Accessible.name: i18n("Pinned")
+                        Keys.onReturnPressed: menu.launchFavorite(favList.currentIndex)
+                        Keys.onEnterPressed: menu.launchFavorite(favList.currentIndex)
+                        Keys.onPressed: function(event) {
+                            if (event.key === Qt.Key_Menu) {
+                                const it = favList.currentItem;
+                                if (it) {
+                                    menu.openJumpMenu(it.model.favoriteId ?? "", it.model.actionList ?? [], rootModel.systemFavoritesModel, favList.currentIndex, it);
+                                }
+                                event.accepted = true;
+                            }
+                        }
 
                         section.property: "display"
                         section.criteria: ViewSection.FirstCharacter
@@ -917,6 +1001,20 @@ Item {
                         cellHeight: cellWidth
                         model: rootModel.systemFavoritesModel
                         boundsBehavior: Flickable.StopAtBounds
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.List
+                        Accessible.name: i18n("Pinned")
+                        Keys.onReturnPressed: menu.launchFavorite(tileGrid.currentIndex)
+                        Keys.onEnterPressed: menu.launchFavorite(tileGrid.currentIndex)
+                        Keys.onPressed: function(event) {
+                            if (event.key === Qt.Key_Menu) {
+                                const it = tileGrid.currentItem;
+                                if (it) {
+                                    menu.openJumpMenu(it.model.favoriteId ?? "", [], null, -1, it);
+                                }
+                                event.accepted = true;
+                            }
+                        }
 
                         delegate: Tile {
                             width: tileGrid.cellWidth

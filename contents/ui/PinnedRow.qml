@@ -21,6 +21,11 @@ Item {
     property real pressY: 0
     property bool dragMoved: false
 
+    Accessible.role: Accessible.ListItem
+    Accessible.name: row.model.display ?? ""
+    Accessible.focusable: true
+    Accessible.focused: row.ListView.isCurrentItem
+
     width: ListView.view ? ListView.view.width : implicitWidth
     height: Kirigami.Units.gridUnit * (compact ? 1.6 : 2)
 

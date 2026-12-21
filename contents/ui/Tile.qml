@@ -20,6 +20,11 @@ Item {
     property real startX: 0
     property real startY: 0
 
+    Accessible.role: Accessible.Button
+    Accessible.name: tile.model.display ?? ""
+    Accessible.description: tile.model.description ?? ""
+    Accessible.focusable: true
+
     Rectangle {
         id: card
 

@@ -25,6 +25,12 @@ Item {
     property real dragStartX: 0
     property real dragStartY: 0
 
+    Accessible.role: Accessible.ListItem
+    Accessible.name: cell.model.display ?? ""
+    Accessible.description: cell.model.description ?? ""
+    Accessible.focusable: true
+    Accessible.focused: cell.GridView.isCurrentItem
+
     width: GridView.view ? GridView.view.cellWidth : implicitWidth
     height: GridView.view ? GridView.view.cellHeight : implicitHeight
     opacity: dragging ? 0.6 : 1

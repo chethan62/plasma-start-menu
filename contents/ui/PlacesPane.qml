@@ -21,6 +21,12 @@ ColumnLayout {
         placesList.currentIndex = placesList.count > 0 ? 0 : -1;
     }
 
+    function activate(index) {
+        if (pane.model && pane.model.trigger(index, "", null)) {
+            Plasmoid.expanded = false;
+        }
+    }
+
     LayoutMirroring.enabled: pane.mirrorPane
     spacing: Kirigami.Units.smallSpacing
 
@@ -44,6 +50,20 @@ ColumnLayout {
             model: pane.model
             currentIndex: count > 0 ? 0 : -1
             boundsBehavior: Flickable.StopAtBounds
+            activeFocusOnTab: true
+            Accessible.role: Accessible.List
+            Accessible.name: i18n("Places")
+            Keys.onReturnPressed: if (placesList.currentIndex >= 0) pane.activate(placesList.currentIndex)
+            Keys.onEnterPressed: if (placesList.currentIndex >= 0) pane.activate(placesList.currentIndex)
+            Keys.onPressed: function(event) {
+                if (event.key === Qt.Key_Menu && placesList.currentItem) {
+                    const it = placesList.currentItem;
+                    if (pane.contextMenuHandler) {
+                        pane.contextMenuHandler(it.model.favoriteId ?? "", it.model.actionList ?? [], placesList.currentIndex, it);
+                    }
+                    event.accepted = true;
+                }
+            }
 
             QQC.ScrollBar.vertical: QQC.ScrollBar {
                 policy: QQC.ScrollBar.AsNeeded
@@ -54,6 +74,12 @@ ColumnLayout {
 
                 required property int index
                 required property var model
+
+                Accessible.role: Accessible.ListItem
+                Accessible.name: prow.model.display ?? ""
+                Accessible.description: prow.model.description ?? ""
+                Accessible.focusable: true
+                Accessible.focused: prow.ListView.isCurrentItem
 
                 width: placesList.width
                 height: Kirigami.Units.gridUnit * (pane.compact ? 1.5 : 2)

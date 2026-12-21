@@ -58,6 +58,7 @@ RowLayout {
 
         Layout.fillWidth: true
         placeholderText: i18n("Type to search")
+        Accessible.name: i18n("Search applications")
         activeFocusOnTab: true
 
         Keys.onDownPressed: bar.moveDown()

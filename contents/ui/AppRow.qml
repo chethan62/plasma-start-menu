@@ -26,6 +26,12 @@ Item {
     property real dragStartX: 0
     property real dragStartY: 0
 
+    Accessible.role: Accessible.ListItem
+    Accessible.name: row.model.display ?? ""
+    Accessible.description: row.model.description ?? ""
+    Accessible.focusable: true
+    Accessible.focused: row.ListView.isCurrentItem
+
     width: ListView.view ? ListView.view.width : implicitWidth
     height: Kirigami.Units.gridUnit * (compact ? 1.5 : 2)
     opacity: dragging ? 0.6 : 1

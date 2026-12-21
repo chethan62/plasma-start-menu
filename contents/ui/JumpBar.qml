@@ -24,6 +24,10 @@ Item {
 
                 required property string modelData
 
+                Accessible.role: Accessible.Button
+                Accessible.name: i18n("Jump to %1", cell.modelData)
+                Accessible.focusable: true
+
                 width: parent.width
                 height: parent.height / Math.max(1, bar.letters.length)
 
