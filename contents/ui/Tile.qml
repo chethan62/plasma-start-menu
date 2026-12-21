@@ -15,6 +15,7 @@ Item {
     property var contextMenuHandler: null
     property var reorderHandler: null
     property var launchHandler: null
+    property color selectionColor: Kirigami.Theme.highlightColor
 
     // Card position at drag start; the drop cell is derived from the delta.
     property real startX: 0
@@ -33,7 +34,7 @@ Item {
         x: (tile.width - width) / 2
         y: (tile.height - height) / 2
         radius: 8
-        color: Qt.lighter(Kirigami.Theme.highlightColor, mouse.containsMouse && !mouse.dragging ? 1.08 : 1)
+        color: Qt.lighter(tile.selectionColor, mouse.containsMouse && !mouse.dragging ? 1.12 : 1)
         border.width: 1
         border.color: Qt.rgba(Kirigami.Theme.highlightedTextColor.r,
             Kirigami.Theme.highlightedTextColor.g, Kirigami.Theme.highlightedTextColor.b,
@@ -46,7 +47,7 @@ Item {
         // the accent tile in both Breeze Dark and Breeze Light.
         Rectangle {
             anchors.centerIn: icon
-            width: Math.min(parent.width, parent.height) * 0.62
+            width: Math.min(parent.width, parent.height) * 0.54
             height: width
             radius: width / 2
             color: Qt.rgba(Kirigami.Theme.highlightedTextColor.r,
@@ -58,10 +59,10 @@ Item {
             id: icon
 
             anchors.centerIn: parent
-            anchors.verticalCenterOffset: -Kirigami.Units.smallSpacing
+            anchors.verticalCenterOffset: -Kirigami.Units.gridUnit * 0.55
             source: tile.model.decoration ?? ""
             fallback: "application-x-executable"
-            implicitWidth: Math.min(parent.width, parent.height) * 0.45
+            implicitWidth: Math.min(parent.width, parent.height) * 0.42
             implicitHeight: implicitWidth
         }
 
@@ -71,6 +72,8 @@ Item {
             anchors.bottomMargin: Kirigami.Units.smallSpacing
             width: parent.width - 2 * Kirigami.Units.smallSpacing
             text: tile.model.display ?? ""
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignHCenter
             color: Kirigami.Theme.highlightedTextColor

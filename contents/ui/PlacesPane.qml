@@ -15,6 +15,7 @@ ColumnLayout {
     property int section: 0
     property int count: placesList.count
     property var contextMenuHandler: null
+    property color selectionColor: Kirigami.Theme.highlightColor
     signal sectionRequested(int section)
 
     function focusFirst() {
@@ -87,7 +88,7 @@ ColumnLayout {
                 Rectangle {
                     anchors.fill: parent
                     radius: 6
-                    color: prow.ListView.isCurrentItem ? Kirigami.Theme.highlightColor : "transparent"
+                    color: prow.ListView.isCurrentItem ? pane.selectionColor : "transparent"
                 }
 
                 RowLayout {

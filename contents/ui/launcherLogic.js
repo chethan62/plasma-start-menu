@@ -40,3 +40,15 @@ function pointInRect(p, rect) {
     return p.x >= rect.x && p.x <= rect.x + rect.width
         && p.y >= rect.y && p.y <= rect.y + rect.height;
 }
+
+// Relative luminance (WCAG) of a Qt color-like {r,g,b} with 0..1 channels.
+function luminance(c) {
+    if (!c || typeof c.r !== "number") {
+        return 0;
+    }
+    const lin = function(v) {
+        const x = Math.max(0, Math.min(1, v));
+        return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+}

@@ -25,7 +25,7 @@ RowLayout {
         search.forceActiveFocus();
     }
 
-    spacing: Kirigami.Units.smallSpacing
+    spacing: Kirigami.Units.smallSpacing * 1.5
 
     KCoreAddons.KUser {
         id: kuser

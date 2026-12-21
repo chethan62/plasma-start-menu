@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQml
 import QtQuick.Controls as QQC
 import QtQuick.Layouts
@@ -25,10 +26,25 @@ Item {
     // sizes collapses when it is not a layout child, so bind it here.
     // Clamp to the available screen so high-scale (2x on 1920px) sessions do
     // not push the popup off-screen.
-    readonly property real availW: Plasmoid.availableScreenRect && Plasmoid.availableScreenRect.width > 0
-        ? Plasmoid.availableScreenRect.width : 0
-    readonly property real availH: Plasmoid.availableScreenRect && Plasmoid.availableScreenRect.height > 0
-        ? Plasmoid.availableScreenRect.height : 0
+    // Selection plate: darken the theme highlight until white text reaches
+    // WCAG AA (4.5:1); Breeze Light's cyan highlight is only ~2.4:1 with white.
+    readonly property color selectionBg: {
+        if (LauncherLogic.luminance(Kirigami.Theme.highlightedTextColor) < 0.5) {
+            return Kirigami.Theme.highlightColor;
+        }
+        let factor = 1.0;
+        let c = Qt.darker(Kirigami.Theme.highlightColor, factor);
+        while (factor < 2.6 && 1.05 / (LauncherLogic.luminance(c) + 0.05) < 4.5) {
+            factor += 0.05;
+            c = Qt.darker(Kirigami.Theme.highlightColor, factor);
+        }
+        return c;
+    }
+
+    // Screen logical size (Qt scales this at 2x), not Plasmoid.availableScreenRect
+    // which is undefined on Plasma 6 panel applets.
+    readonly property real availW: Screen.width > 0 ? Screen.width : 0
+    readonly property real availH: Screen.height > 0 ? Screen.height : 0
     implicitWidth: availW > 0
         ? Math.min(Kirigami.Units.gridUnit * 58, Math.max(Kirigami.Units.gridUnit * 46, availW - Kirigami.Units.gridUnit * 2))
         : Kirigami.Units.gridUnit * 58
@@ -37,6 +53,13 @@ Item {
         : Kirigami.Units.gridUnit * 34
     width: implicitWidth
     height: implicitHeight
+    // CompactApplet (Plasma shell) reads these first when sizing the popup;
+    // without an explicit minimum the dialog can collapse to a narrow strip
+    // and crush the pinned column.
+    Layout.preferredWidth: implicitWidth
+    Layout.preferredHeight: implicitHeight
+    Layout.minimumWidth: implicitWidth
+    Layout.minimumHeight: implicitHeight
 
     // main.qml's PlasmoidItem, used to know when the popup just opened.
     property var host: null
@@ -700,7 +723,7 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: 6
-                            color: catRow.ListView.isCurrentItem ? Kirigami.Theme.highlightColor
+                            color: catRow.ListView.isCurrentItem ? menu.selectionBg
                                 : (catHover.containsMouse ? menu.alpha(Kirigami.Theme.textColor, 0.09) : "transparent")
                         }
 
@@ -792,7 +815,7 @@ Item {
 
                             visible: !menu.appsGrid
                             anchors.fill: parent
-                            anchors.rightMargin: !menu.searching ? Kirigami.Units.gridUnit * 1.5 : 0
+                            anchors.rightMargin: !menu.searching ? Kirigami.Units.gridUnit * 2.2 : 0
                             clip: true
                             model: menu.searching ? menu.searchMatches : menu.listModel
                             currentIndex: count > 0 ? 0 : -1
@@ -828,6 +851,7 @@ Item {
 
                             delegate: AppRow {
                                 compact: menu.compact
+                                selectionColor: menu.selectionBg
                                 srcRow: menu.searching ? index : menu.sourceRowFor(appList, index)
                                 isCategory: menu.searching ? false : menu.subModelFor(srcRow) !== null
                                 activateHandler: function(srcRow, isCategory) {
@@ -860,7 +884,7 @@ Item {
 
                             visible: menu.appsGrid
                             anchors.fill: parent
-                            anchors.rightMargin: !menu.searching ? Kirigami.Units.gridUnit * 1.5 : 0
+                            anchors.rightMargin: !menu.searching ? Kirigami.Units.gridUnit * 2.2 : 0
                             clip: true
                             model: menu.searching ? menu.searchMatches : menu.listModel
                             cellWidth: Kirigami.Units.gridUnit * 8
@@ -889,6 +913,7 @@ Item {
                             }
 
                             delegate: AppTile {
+                                selectionColor: menu.selectionBg
                                 srcRow: menu.searching ? index : menu.sourceRowFor(appGrid, index)
                                 isCategory: menu.searching ? false : menu.subModelFor(srcRow) !== null
                                 activateHandler: function(srcRow, isCategory) {
@@ -988,6 +1013,7 @@ Item {
 
                         delegate: PinnedRow {
                             compact: menu.compact
+                            selectionColor: menu.selectionBg
                             launchHandler: function(index) {
                                 menu.launchFavorite(index);
                             }
@@ -1029,6 +1055,7 @@ Item {
                         delegate: Tile {
                             width: tileGrid.cellWidth
                             height: tileGrid.cellHeight
+                            selectionColor: menu.selectionBg
                             contextMenuHandler: function(favoriteId, item) {
                                 menu.openJumpMenu(favoriteId, [], null, -1, item);
                             }
@@ -1050,6 +1077,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 compact: menu.compact
+                selectionColor: menu.selectionBg
                 model: menu.placesModel
                 mirrorPane: cfg.paneSwap === true
                 section: menu.placesSection

@@ -49,4 +49,13 @@ TestCase {
         verify(!Logic.pointInRect({ x: 301, y: 130 }, r));
         verify(!Logic.pointInRect({ x: 150, y: 131 }, r));
     }
+
+    function test_luminance() {
+        verify(Math.abs(Logic.luminance({ r: 1, g: 1, b: 1 }) - 1) < 0.001);
+        compare(Logic.luminance({ r: 0, g: 0, b: 0 }), 0);
+        verify(Math.abs(Logic.luminance({ r: 0.5, g: 0.5, b: 0.5 }) - 0.214) < 0.01);
+        compare(Logic.luminance(null), 0);
+        // Breeze light highlight cyan (#3daee9) is too light for white text.
+        verify(Logic.luminance({ r: 61 / 255, g: 174 / 255, b: 233 / 255 }) > 0.3);
+    }
 }

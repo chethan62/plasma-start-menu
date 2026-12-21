@@ -17,6 +17,7 @@ Item {
 
     property var activateHandler: null
     property var contextMenuHandler: null
+    property color selectionColor: Kirigami.Theme.highlightColor
     property var dragStartHandler: null
     property var dropHandler: null
 
@@ -39,7 +40,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 6
-        color: row.ListView.isCurrentItem ? Kirigami.Theme.highlightColor : "transparent"
+        color: row.ListView.isCurrentItem ? row.selectionColor : "transparent"
     }
 
     RowLayout {

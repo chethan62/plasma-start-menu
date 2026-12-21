@@ -17,6 +17,7 @@ Item {
     property var launchHandler: null
     property var contextMenuHandler: null
     property var reorderHandler: null
+    property color selectionColor: Kirigami.Theme.highlightColor
 
     property real pressY: 0
     property bool dragMoved: false
@@ -32,7 +33,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 6
-        color: row.ListView.isCurrentItem ? Kirigami.Theme.highlightColor
+        color: row.ListView.isCurrentItem ? row.selectionColor
             : (hover.containsMouse ? Qt.rgba(Kirigami.Theme.textColor.r,
                 Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.09) : "transparent")
     }

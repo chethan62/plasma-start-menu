@@ -16,6 +16,7 @@ Item {
 
     property var activateHandler: null
     property var contextMenuHandler: null
+    property color selectionColor: Kirigami.Theme.highlightColor
     property var dragStartHandler: null
     property var dropHandler: null
 
@@ -39,7 +40,7 @@ Item {
         anchors.fill: parent
         anchors.margins: Kirigami.Units.smallSpacing / 2
         radius: 6
-        color: cell.GridView.isCurrentItem ? Kirigami.Theme.highlightColor : "transparent"
+        color: cell.GridView.isCurrentItem ? cell.selectionColor : "transparent"
     }
 
     ColumnLayout {
