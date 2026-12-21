@@ -5,8 +5,9 @@
 Windows 10-style application launcher for KDE Plasma 6 (the CachyOS-logo button),
 with the full feature set of Plasma's Kickoff launcher.
 
-- **Header**: user avatar + full name (click opens KDE User Settings) and the
-  focused-on-open search box.
+- **Header**: user avatar + full name (click opens KDE User Settings), the
+  focused-on-open search box, a **Configure** button (opens the settings page)
+  and a **Keep Open** pin button (keeps the menu open when it loses focus).
 - **Search**: powered by KRunner (`Kicker.RunnerModel`, merged results) —
   searches installed apps, System Settings modules, files and every other
   enabled runner, not just the open category. ↑/↓/Enter/Esc keyboard control.
@@ -16,7 +17,12 @@ with the full feature set of Plasma's Kickoff launcher.
 - **Places tab**: Computer (locations, drives, bookmarks, KRunner/System
   Settings entries), History (recently used apps/docs) and Frequently Used —
   same models as Kickoff's Places page; clicking opens the place/app.
-- **Pinned tiles**: click = launch, drag = reorder, right-click = unpin.
+- **Pinned tiles**: click = launch, drag = reorder, right-click = unpin —
+  grid or compact list.
+- **Settings** (gear in the header, `contents/ui/configGeneral.qml`):
+  Favorites display (Grid / List), Applications display (Grid / List), sort
+  alphabetically, compact list, sidebar on the right (pane swap), switch
+  category on hover — same per-page display options as Kickoff.
 - **Jump lists**: right-click an app for Pin/Unpin to Start plus Kicker's action
   list (Open New Window, Show in File Manager, Add to Desktop/Panel, recent
   documents, activity submenus, …). Right-click a subcategory to pin/unpin all

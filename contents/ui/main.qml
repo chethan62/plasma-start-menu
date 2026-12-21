@@ -7,7 +7,7 @@ PlasmoidItem {
 
     // A panel icon that opens the menu as a popup: for a panel applet,
     // `expanded` is what puts the full representation in a dialog.
-    hideOnWindowDeactivate: true
+    hideOnWindowDeactivate: !Plasmoid.configuration.pin
 
     compactRepresentation: MouseArea {
         id: button

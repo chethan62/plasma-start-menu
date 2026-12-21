@@ -15,6 +15,8 @@ import org.kde.kcmutils as KCM
 Item {
     id: menu
 
+    readonly property var cfg: Plasmoid.configuration
+
     // Plasma sizes the popup from the item, and an Item with only implicit
     // sizes collapses when it is not a layout child, so bind it here.
     implicitWidth: Kirigami.Units.gridUnit * 58
@@ -40,7 +42,7 @@ Item {
         id: rootModel
 
         flat: false
-        sorted: true
+        sorted: cfg.alphaSort !== false
         showSeparators: false
         showTopLevelItems: false
         showAllApps: true
@@ -94,6 +96,9 @@ Item {
         ordering: 1
     }
 
+    readonly property bool compact: cfg.compactMode === true
+    readonly property bool appsGrid: (cfg.applicationsDisplay || 0) === 0
+    readonly property bool favList: (cfg.favoritesDisplay || 0) === 1
     property bool placesMode: false
     property int placesSection: 0
     readonly property var placesModel: placesSection === 0 ? computerModel : placesSection === 1 ? recentUsageModel : frequentUsageModel
@@ -261,15 +266,29 @@ Item {
         placesList.currentIndex = placesList.count > 0 ? 0 : -1;
     }
 
+    function activeView() {
+        return menu.appsGrid ? appGrid : appList;
+    }
+
+    function moveCurrent(delta) {
+        const v = menu.activeView();
+        if (delta > 0) {
+            v.incrementCurrentIndex();
+        } else {
+            v.decrementCurrentIndex();
+        }
+    }
+
     function launchCurrent() {
-        if (!appList.currentItem) {
+        const v = menu.activeView();
+        if (!v.currentItem) {
             return;
         }
-        const index = appList.currentIndex;
-        if (index < 0 || index >= appList.count) {
+        const index = v.currentIndex;
+        if (index < 0 || index >= v.count) {
             return;
         }
-        menu.launch(menu.searching ? index : menu.sourceRowFor(appList, index));
+        menu.launch(menu.searching ? index : menu.sourceRowFor(v, index));
     }
 
     // ------------------------------------------------------------ jump lists
@@ -585,16 +604,40 @@ Item {
                     placeholderText: i18n("Type to search")
                     activeFocusOnTab: true
 
-                    Keys.onDownPressed: appList.incrementCurrentIndex()
-                    Keys.onUpPressed: appList.decrementCurrentIndex()
+                    Keys.onDownPressed: menu.moveCurrent(1)
+                    Keys.onUpPressed: menu.moveCurrent(-1)
                     Keys.onReturnPressed: menu.launchCurrent()
                     Keys.onEnterPressed: menu.launchCurrent()
                     Keys.onEscapePressed: Plasmoid.expanded = false
+                }
+
+                PlasmaComponents.ToolButton {
+                    id: configureButton
+                    visible: Plasmoid.internalAction("configure") ? Plasmoid.internalAction("configure").enabled : true
+                    icon.name: "configure"
+                    display: QQC.AbstractButton.IconOnly
+                    text: i18n("Configure…")
+                    QQC.ToolTip.text: text
+                    QQC.ToolTip.visible: hovered
+                    onClicked: Plasmoid.internalAction("configure").trigger()
+                }
+
+                PlasmaComponents.ToolButton {
+                    id: pinButton
+                    checkable: true
+                    checked: cfg.pin === true
+                    icon.name: "window-pin"
+                    display: QQC.AbstractButton.IconOnly
+                    text: i18n("Keep Open")
+                    QQC.ToolTip.text: text
+                    QQC.ToolTip.visible: hovered
+                    onToggled: cfg.pin = checked
                 }
             }
 
             RowLayout {
                 visible: !menu.placesMode || menu.searching
+                LayoutMirroring.enabled: cfg.paneSwap === true
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: Kirigami.Units.smallSpacing
@@ -659,6 +702,9 @@ Item {
                             onClicked: menu.selectCategory(catRow.index)
                             onContainsMouseChanged: if (containsMouse && !catRow.separator) {
                                 categoryList.currentIndex = catRow.index;
+                                if (cfg.switchCategoryOnHover === true) {
+                                    menu.selectCategory(catRow.index);
+                                }
                             }
                         }
                     }
@@ -712,6 +758,7 @@ Item {
                         ListView {
                             id: appList
 
+                            visible: !menu.appsGrid
                             anchors.fill: parent
                             clip: true
                             model: menu.searching ? menu.searchMatches : filtered
@@ -732,7 +779,7 @@ Item {
                                 readonly property bool isCategory: menu.searching ? false : menu.subModelFor(srcRow) !== null
 
                                 width: appList.width
-                                height: Kirigami.Units.gridUnit * 2
+                                height: Kirigami.Units.gridUnit * (menu.compact ? 1.5 : 2)
 
                                 Rectangle {
                                     anchors.fill: parent
@@ -749,8 +796,8 @@ Item {
                                     Kirigami.Icon {
                                         source: row.model.decoration ?? ""
                                         fallback: "application-x-executable"
-                                        Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
-                                        Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                                        Layout.preferredWidth: menu.compact ? Kirigami.Units.iconSizes.small : Kirigami.Units.iconSizes.smallMedium
+                                        Layout.preferredHeight: menu.compact ? Kirigami.Units.iconSizes.small : Kirigami.Units.iconSizes.smallMedium
                                     }
 
                                     ColumnLayout {
@@ -767,7 +814,7 @@ Item {
 
                                         QQC.Label {
                                             Layout.fillWidth: true
-                                            visible: !row.isCategory && text.length > 0
+                                            visible: !row.isCategory && !menu.compact && text.length > 0
                                             text: row.model.description ?? ""
                                             elide: Text.ElideRight
                                             opacity: 0.7
@@ -816,9 +863,99 @@ Item {
                             }
                         }
 
+                        GridView {
+                            id: appGrid
+
+                            visible: menu.appsGrid
+                            anchors.fill: parent
+                            clip: true
+                            model: menu.searching ? menu.searchMatches : filtered
+                            cellWidth: Kirigami.Units.gridUnit * 8
+                            cellHeight: cellWidth
+                            currentIndex: count > 0 ? 0 : -1
+                            boundsBehavior: Flickable.StopAtBounds
+
+                            QQC.ScrollBar.vertical: QQC.ScrollBar {
+                                policy: QQC.ScrollBar.AsNeeded
+                            }
+
+                            delegate: Item {
+                                id: grow
+
+                                required property int index
+                                required property var model
+
+                                readonly property int srcRow: menu.searching ? index : menu.sourceRowFor(appGrid, index)
+                                readonly property bool isCategory: menu.searching ? false : menu.subModelFor(srcRow) !== null
+
+                                width: appGrid.cellWidth
+                                height: appGrid.cellHeight
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    anchors.margins: Kirigami.Units.smallSpacing / 2
+                                    radius: 6
+                                    color: grow.ListView.isCurrentItem ? Kirigami.Theme.highlightColor : "transparent"
+                                }
+
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: Kirigami.Units.smallSpacing
+                                    spacing: Kirigami.Units.smallSpacing / 2
+
+                                    Kirigami.Icon {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        Layout.preferredWidth: Kirigami.Units.iconSizes.medium
+                                        Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+                                        source: grow.model.decoration ?? ""
+                                        fallback: "application-x-executable"
+                                    }
+
+                                    QQC.Label {
+                                        Layout.fillWidth: true
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: grow.model.display ?? ""
+                                        elide: Text.ElideRight
+                                        maximumLineCount: 2
+                                        wrapMode: Text.Wrap
+                                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                        color: grow.ListView.isCurrentItem ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: ghover
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    onClicked: function(mouse) {
+                                        if (mouse.button === Qt.RightButton) {
+                                            if (grow.isCategory) {
+                                                menu.openCategoryMenu(grow.srcRow, grow);
+                                            } else if (menu.searching) {
+                                                menu.openJumpMenu(grow.model.favoriteId ?? "", grow.model.actionList ?? [], menu.searchMatches, grow.srcRow, grow);
+                                            } else {
+                                                menu.openJumpMenu(grow.model.favoriteId ?? "", grow.model.actionList, menu.listModel, grow.srcRow, grow);
+                                            }
+                                            return;
+                                        }
+                                        appGrid.currentIndex = grow.index;
+                                        if (grow.isCategory) {
+                                            menu.enterSubcategory(grow.srcRow);
+                                        } else {
+                                            menu.launch(grow.srcRow);
+                                        }
+                                    }
+                                    onContainsMouseChanged: if (containsMouse) {
+                                        appGrid.currentIndex = grow.index;
+                                    }
+                                }
+                            }
+                        }
+
                         QQC.Label {
                             anchors.centerIn: parent
-                            visible: appList.count === 0
+                            visible: (menu.appsGrid ? appGrid.count : appList.count) === 0
                             text: menu.searching
                                 ? (runnerModel.querying ? i18n("Searching…") : i18n("No results"))
                                 : i18n("No applications found")
@@ -842,8 +979,80 @@ Item {
                         opacity: 0.78
                     }
 
+                    ListView {
+                        id: favList
+
+                        visible: menu.favList
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        model: rootModel.systemFavoritesModel
+                        boundsBehavior: Flickable.StopAtBounds
+
+                        QQC.ScrollBar.vertical: QQC.ScrollBar {
+                            policy: QQC.ScrollBar.AsNeeded
+                        }
+
+                        delegate: Item {
+                            id: frow
+
+                            required property int index
+                            required property var model
+
+                            width: favList.width
+                            height: Kirigami.Units.gridUnit * (menu.compact ? 1.6 : 2)
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 6
+                                color: frow.ListView.isCurrentItem ? Kirigami.Theme.highlightColor
+                                    : (fhover.containsMouse ? menu.alpha(Kirigami.Theme.textColor, 0.09) : "transparent")
+                            }
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: Kirigami.Units.smallSpacing
+                                anchors.rightMargin: Kirigami.Units.smallSpacing
+                                spacing: Kirigami.Units.smallSpacing
+
+                                Kirigami.Icon {
+                                    source: frow.model.decoration ?? ""
+                                    fallback: "application-x-executable"
+                                    Layout.preferredWidth: menu.compact ? Kirigami.Units.iconSizes.small : Kirigami.Units.iconSizes.smallMedium
+                                    Layout.preferredHeight: Layout.preferredWidth
+                                }
+                                QQC.Label {
+                                    Layout.fillWidth: true
+                                    text: frow.model.display ?? ""
+                                    font.weight: Font.Medium
+                                    elide: Text.ElideRight
+                                    color: frow.ListView.isCurrentItem ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                                }
+                            }
+
+                            MouseArea {
+                                id: fhover
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                onClicked: function(mouse) {
+                                    if (mouse.button === Qt.RightButton) {
+                                        menu.openJumpMenu(frow.model.favoriteId ?? "", frow.model.actionList ?? [], rootModel.systemFavoritesModel, frow.index, frow);
+                                        return;
+                                    }
+                                    favList.currentIndex = frow.index;
+                                    menu.launchFavorite(frow.index);
+                                }
+                                onContainsMouseChanged: if (containsMouse) {
+                                    favList.currentIndex = frow.index;
+                                }
+                            }
+                        }
+                    }
+
                     GridView {
                         id: tileGrid
+                        visible: !menu.favList
 
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -874,6 +1083,7 @@ Item {
                 RowLayout {
                     id: placesColumn
                     visible: menu.placesMode && !menu.searching
+                    LayoutMirroring.enabled: cfg.paneSwap === true
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     spacing: Kirigami.Units.smallSpacing
@@ -901,7 +1111,7 @@ Item {
                                 required property var model
 
                                 width: placesList.width
-                                height: Kirigami.Units.gridUnit * 2
+                                height: Kirigami.Units.gridUnit * (menu.compact ? 1.5 : 2)
 
                                 Rectangle {
                                     anchors.fill: parent
@@ -918,8 +1128,8 @@ Item {
                                     Kirigami.Icon {
                                         source: prow.model.decoration ?? ""
                                         fallback: "folder"
-                                        Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
-                                        Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                                        Layout.preferredWidth: menu.compact ? Kirigami.Units.iconSizes.small : Kirigami.Units.iconSizes.smallMedium
+                                        Layout.preferredHeight: Layout.preferredWidth
                                     }
 
                                     ColumnLayout {
@@ -936,7 +1146,7 @@ Item {
 
                                         QQC.Label {
                                             Layout.fillWidth: true
-                                            visible: text.length > 0
+                                            visible: !menu.compact && text.length > 0
                                             text: prow.model.description ?? ""
                                             elide: Text.ElideRight
                                             opacity: 0.7
