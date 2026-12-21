@@ -10,7 +10,11 @@ with the full feature set of Plasma's Kickoff launcher.
   and a **Keep Open** pin button (keeps the menu open when it loses focus).
 - **Search**: powered by KRunner (`Kicker.RunnerModel`, merged results) —
   searches installed apps, System Settings modules, files and every other
-  enabled runner, not just the open category. ↑/↓/Enter/Esc keyboard control.
+  enabled runner, not just the open category; results are grouped by runner
+  (Applications, System Settings, …) with section headers. Clear button (×)
+  and Esc clears the query first, then closes. ↑/↓/Enter/Home/End keyboard
+  control; list resets to the top on category changes; tooltips show full
+  app names/descriptions on truncated rows.
 - **Applications tab**: sidebar with All Applications + categories and
   multi-level drill-down (e.g. Education › Mathematics); flat A-Z app list with
   icons, descriptions and a scrollbar.
@@ -18,8 +22,9 @@ with the full feature set of Plasma's Kickoff launcher.
   Settings entries), History (recently used apps/docs) and Frequently Used —
   same models as Kickoff's Places page; clicking opens the place/app.
 - **Pinned tiles**: click = launch, drag = reorder (grid **and** list mode),
-  right-click = unpin — grid or compact list. With *Sort alphabetically* off,
-  the Applications list shows Kicker's A/B/C… section headers.
+  right-click = unpin — grid or compact list; list mode groups by the first
+  letter (A/B/C headers). With *Sort alphabetically* off, the Applications
+  list shows Kicker's A/B/C… section headers too.
 - **Settings** (gear in the header, `contents/ui/configGeneral.qml`):
   Favorites display (Grid / List), Applications display (Grid / List), sort
   alphabetically, compact list, sidebar on the right (pane swap), switch

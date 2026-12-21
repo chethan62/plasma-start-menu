@@ -73,6 +73,8 @@ Item {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         drag.target: card
         drag.threshold: 8
+        QQC.ToolTip.text: tile.model.display ?? ""
+        QQC.ToolTip.visible: containsMouse && !drag.active
 
         readonly property bool dragging: drag.active
 

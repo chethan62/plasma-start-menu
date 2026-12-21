@@ -140,6 +140,14 @@ Item {
         menu.selectCategory(menu.selectedCategory);
     }
 
+    function scrollTop() {
+        // Reset the visible list position after switching category / search.
+        Qt.callLater(() => {
+            appList.positionViewAtBeginning();
+            appGrid.positionViewAtBeginning();
+        });
+    }
+
     function selectCategory(row) {
         const m = rootModel.modelForRow(row);
         if (!m) {
@@ -155,6 +163,7 @@ Item {
         }];
         search.text = "";
         appList.currentIndex = appList.count > 0 ? 0 : -1;
+        menu.scrollTop();
         search.forceActiveFocus();
     }
 
@@ -184,6 +193,7 @@ Item {
         menu.path = p;
         search.text = "";
         appList.currentIndex = appList.count > 0 ? 0 : -1;
+        menu.scrollTop();
     }
 
     function goBack() {
@@ -196,6 +206,7 @@ Item {
         }
         search.text = "";
         appList.currentIndex = appList.count > 0 ? 0 : -1;
+        menu.scrollTop();
     }
 
     // Map a proxy row back to the row number in the current (source) model.
@@ -608,7 +619,27 @@ Item {
                     Keys.onUpPressed: menu.moveCurrent(-1)
                     Keys.onReturnPressed: menu.launchCurrent()
                     Keys.onEnterPressed: menu.launchCurrent()
-                    Keys.onEscapePressed: Plasmoid.expanded = false
+                    Keys.onEscapePressed: function(event) {
+                        if (search.text.length > 0) {
+                            search.text = "";
+                        } else {
+                            Plasmoid.expanded = false;
+                        }
+                        event.accepted = true;
+                    }
+                }
+
+                PlasmaComponents.ToolButton {
+                    visible: search.text.length > 0
+                    icon.name: "edit-clear"
+                    display: QQC.AbstractButton.IconOnly
+                    text: i18n("Clear search")
+                    QQC.ToolTip.text: text
+                    QQC.ToolTip.visible: hovered
+                    onClicked: {
+                        search.text = "";
+                        search.forceActiveFocus();
+                    }
                 }
 
                 PlasmaComponents.ToolButton {
@@ -765,9 +796,11 @@ Item {
                             currentIndex: count > 0 ? 0 : -1
                             boundsBehavior: Flickable.StopAtBounds
 
-                            // Unsorted view (Settings > Sort alphabetically off):
-                            // alphabetical section headers from Kicker's group role.
-                            section.property: (cfg.alphaSort === false && !menu.searching) ? "group" : ""
+                            // Section headers: search results grouped by runner
+                            // (Applications / System Settings / …) via the
+                            // matches model's group role; unsorted browsing
+                            // shows Kicker's alphabetical group letters.
+                            section.property: (menu.searching || cfg.alphaSort === false) ? "group" : ""
                             section.criteria: ViewSection.FullString
                             section.delegate: PlasmaExtras.ListSectionHeader {
                                 required property string section
@@ -849,6 +882,10 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    QQC.ToolTip.text: row.model.description
+                                        ? (row.model.display + " — " + row.model.description)
+                                        : (row.model.display ?? "")
+                                    QQC.ToolTip.visible: hover.containsMouse && !row.isCategory
                                     onClicked: function(mouse) {
                                         if (mouse.button === Qt.RightButton) {
                                             if (row.isCategory) {
@@ -939,6 +976,8 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    QQC.ToolTip.text: grow.model.display ?? ""
+                                    QQC.ToolTip.visible: ghover.containsMouse
                                     onClicked: function(mouse) {
                                         if (mouse.button === Qt.RightButton) {
                                             if (grow.isCategory) {
@@ -999,6 +1038,15 @@ Item {
                         clip: true
                         model: rootModel.systemFavoritesModel
                         boundsBehavior: Flickable.StopAtBounds
+
+                        section.property: "display"
+                        section.criteria: ViewSection.FirstCharacter
+                        section.delegate: PlasmaExtras.ListSectionHeader {
+                            required property string section
+                            width: favList.width
+                            height: Kirigami.Units.gridUnit * 1.6
+                            text: section.length === 1 ? section.toUpperCase() : section
+                        }
 
                         QQC.ScrollBar.vertical: QQC.ScrollBar {
                             policy: QQC.ScrollBar.AsNeeded
@@ -1201,6 +1249,10 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    QQC.ToolTip.text: prow.model.description
+                                        ? (prow.model.display + " — " + prow.model.description)
+                                        : (prow.model.display ?? "")
+                                    QQC.ToolTip.visible: phover.containsMouse
                                     onClicked: function(mouse) {
                                         if (mouse.button === Qt.RightButton) {
                                             menu.openJumpMenu(prow.model.favoriteId ?? "", prow.model.actionList ?? [], menu.placesModel, prow.index, prow);
