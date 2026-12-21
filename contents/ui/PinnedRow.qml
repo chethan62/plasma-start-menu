@@ -4,6 +4,8 @@ import QtQuick.Layouts
 
 import org.kde.kirigami as Kirigami
 
+import "launcherLogic.js" as LauncherLogic
+
 // One row of the Pinned list: launch / context menu / drag-to-reorder.
 Item {
     id: row
@@ -77,9 +79,8 @@ Item {
             }
             const view = ListView.view;
             const p = view.mapFromItem(row, mouse.x, mouse.y);
-            const rowH = row.height > 0 ? row.height : 1;
-            const target = Math.max(0, Math.min(view.count - 1, Math.floor((view.contentY + p.y) / rowH)));
-            if (target !== row.index) {
+            const target = LauncherLogic.reorderTarget(p.y, view.contentY, row.height, view.count);
+            if (target >= 0 && target !== row.index) {
                 if (row.reorderHandler) { row.reorderHandler(row.index, target); }
             }
         }

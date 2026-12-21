@@ -12,6 +12,8 @@ import org.kde.plasma.private.sessions as Sessions
 import org.kde.coreaddons as KCoreAddons
 import org.kde.kcmutils as KCM
 
+import "launcherLogic.js" as LauncherLogic
+
 Item {
     id: menu
 
@@ -167,7 +169,7 @@ Item {
         }
         const p = item.mapToItem(menu, mx, my);
         const t = pinnedColumn.mapToItem(menu, 0, 0);
-        if (p.x >= t.x && p.x <= t.x + pinnedColumn.width && p.y >= t.y && p.y <= t.y + pinnedColumn.height) {
+        if (LauncherLogic.pointInRect(p, { x: t.x, y: t.y, width: pinnedColumn.width, height: pinnedColumn.height })) {
             menu.pinFromDrag(fid);
             return true;
         }
@@ -175,18 +177,7 @@ Item {
     }
 
     function jumpToLetter(letter) {
-        const m = menu.listModel;
-        if (!m || typeof m.count !== "number") {
-            return;
-        }
-        let row = -1;
-        for (let i = 0; i < m.count; ++i) {
-            const name = String(m.data(m.index(i, 0), Qt.DisplayRole) ?? "");
-            if (name.charAt(0).toUpperCase() === letter) {
-                row = i;
-                break;
-            }
-        }
+        const row = LauncherLogic.firstRowForLetter(menu.listModel, letter);
         if (row < 0) {
             return;
         }
