@@ -17,8 +17,9 @@ with the full feature set of Plasma's Kickoff launcher.
 - **Places tab**: Computer (locations, drives, bookmarks, KRunner/System
   Settings entries), History (recently used apps/docs) and Frequently Used —
   same models as Kickoff's Places page; clicking opens the place/app.
-- **Pinned tiles**: click = launch, drag = reorder, right-click = unpin —
-  grid or compact list.
+- **Pinned tiles**: click = launch, drag = reorder (grid **and** list mode),
+  right-click = unpin — grid or compact list. With *Sort alphabetically* off,
+  the Applications list shows Kicker's A/B/C… section headers.
 - **Settings** (gear in the header, `contents/ui/configGeneral.qml`):
   Favorites display (Grid / List), Applications display (Grid / List), sort
   alphabetically, compact list, sidebar on the right (pane swap), switch

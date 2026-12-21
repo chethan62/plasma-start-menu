@@ -765,6 +765,17 @@ Item {
                             currentIndex: count > 0 ? 0 : -1
                             boundsBehavior: Flickable.StopAtBounds
 
+                            // Unsorted view (Settings > Sort alphabetically off):
+                            // alphabetical section headers from Kicker's group role.
+                            section.property: (cfg.alphaSort === false && !menu.searching) ? "group" : ""
+                            section.criteria: ViewSection.FullString
+                            section.delegate: PlasmaExtras.ListSectionHeader {
+                                required property string section
+                                width: appList.width
+                                height: Kirigami.Units.gridUnit * 1.6
+                                text: section.length === 1 ? section.toUpperCase() : section
+                            }
+
                             QQC.ScrollBar.vertical: QQC.ScrollBar {
                                 policy: QQC.ScrollBar.AsNeeded
                             }
@@ -999,6 +1010,9 @@ Item {
                             required property int index
                             required property var model
 
+                            property real pressY: 0
+                            property bool dragMoved: false
+
                             width: favList.width
                             height: Kirigami.Units.gridUnit * (menu.compact ? 1.6 : 2)
 
@@ -1035,9 +1049,35 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                onPressed: function(mouse) {
+                                    if (mouse.button === Qt.LeftButton) {
+                                        frow.pressY = mouse.y;
+                                        frow.dragMoved = false;
+                                    }
+                                }
+                                onPositionChanged: function(mouse) {
+                                    if (pressed && Math.abs(mouse.y - frow.pressY) > 8) {
+                                        frow.dragMoved = true;
+                                    }
+                                }
+                                onReleased: function(mouse) {
+                                    if (mouse.button !== Qt.LeftButton || !frow.dragMoved) {
+                                        return;
+                                    }
+                                    const p = favList.mapFromItem(frow, mouse.x, mouse.y);
+                                    const rowH = frow.height > 0 ? frow.height : 1;
+                                    const target = Math.max(0, Math.min(favList.count - 1, Math.floor((favList.contentY + p.y) / rowH)));
+                                    if (target !== frow.index) {
+                                        menu.reorderFavorite(frow.index, target);
+                                    }
+                                }
                                 onClicked: function(mouse) {
                                     if (mouse.button === Qt.RightButton) {
                                         menu.openJumpMenu(frow.model.favoriteId ?? "", frow.model.actionList ?? [], rootModel.systemFavoritesModel, frow.index, frow);
+                                        return;
+                                    }
+                                    if (frow.dragMoved) {
+                                        frow.dragMoved = false;
                                         return;
                                     }
                                     favList.currentIndex = frow.index;
