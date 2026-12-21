@@ -39,6 +39,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
+        anchors.rightMargin: Kirigami.Units.smallSpacing * 2
         radius: 6
         color: row.ListView.isCurrentItem ? row.selectionColor : "transparent"
     }
@@ -46,7 +47,7 @@ Item {
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: Kirigami.Units.smallSpacing
-        anchors.rightMargin: Kirigami.Units.smallSpacing
+        anchors.rightMargin: Kirigami.Units.smallSpacing * 3
         spacing: Kirigami.Units.smallSpacing
 
         Kirigami.Icon {
