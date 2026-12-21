@@ -9,6 +9,8 @@ import org.kde.plasma.extras as PlasmaExtras
 import org.kde.plasma.plasmoid
 import org.kde.plasma.private.kicker 0.1 as Kicker
 import org.kde.plasma.private.sessions as Sessions
+import org.kde.coreaddons as KCoreAddons
+import org.kde.kcmutils as KCM
 
 Item {
     id: menu
@@ -25,6 +27,10 @@ Item {
 
     Sessions.SessionManagement {
         id: session
+    }
+
+    KCoreAddons.KUser {
+        id: kuser
     }
 
     // Plasma's own application index. RootModel is the category tree:
@@ -59,6 +65,39 @@ Item {
             }
         }
     }
+
+    // KRunner search across every runner (apps, system settings, files, …),
+    // like Plasma's Kickoff does; merged into one list.
+    Kicker.RunnerModel {
+        id: runnerModel
+        query: search.text
+        appletInterface: Plasmoid
+        mergeResults: true
+        favoritesModel: rootModel.systemFavoritesModel
+    }
+
+    // Places tab: Computer (locations/drives), History (recent) and Frequently
+    // Used — the same models Kickoff's Places page is built on.
+    Kicker.ComputerModel {
+        id: computerModel
+        appletInterface: Plasmoid
+        favoritesModel: rootModel.systemFavoritesModel
+    }
+    Kicker.RecentUsageModel {
+        id: recentUsageModel
+        favoritesModel: rootModel.systemFavoritesModel
+        ordering: 0
+    }
+    Kicker.RecentUsageModel {
+        id: frequentUsageModel
+        favoritesModel: rootModel.systemFavoritesModel
+        ordering: 1
+    }
+
+    property bool placesMode: false
+    property int placesSection: 0
+    readonly property var placesModel: placesSection === 0 ? computerModel : placesSection === 1 ? recentUsageModel : frequentUsageModel
+    readonly property var searchMatches: menu.searching && runnerModel.count > 0 ? runnerModel.modelForRow(0) : null
 
     // Drill path: entry 0 is the selected sidebar category; deeper entries are
     // subcategories entered from it (Kicker builds subcategories since
@@ -172,6 +211,8 @@ Item {
         menu.refreshModels();
         if (rootModel && rootModel.systemFavoritesModel)
             rootModel.systemFavoritesModel.refresh();
+        recentUsageModel.refresh();
+        frequentUsageModel.refresh();
         search.forceActiveFocus();
     }
 
@@ -201,8 +242,23 @@ Item {
     }
 
     function launch(sourceRow) {
-        menu.listModel.trigger(sourceRow, "", null);
+        if (menu.searching) {
+            if (menu.searchMatches) {
+                menu.searchMatches.trigger(sourceRow, "", null);
+            }
+        } else {
+            menu.listModel.trigger(sourceRow, "", null);
+        }
         Plasmoid.expanded = false;
+    }
+
+    function showPlaces(section) {
+        menu.placesSection = section;
+        const m = menu.placesModel;
+        if (m && typeof m.refresh === "function") {
+            m.refresh();
+        }
+        placesList.currentIndex = placesList.count > 0 ? 0 : -1;
     }
 
     function launchCurrent() {
@@ -213,7 +269,7 @@ Item {
         if (index < 0 || index >= appList.count) {
             return;
         }
-        menu.launch(menu.sourceRowFor(appList, index));
+        menu.launch(menu.searching ? index : menu.sourceRowFor(appList, index));
     }
 
     // ------------------------------------------------------------ jump lists
@@ -494,7 +550,51 @@ Item {
             anchors.margins: Kirigami.Units.smallSpacing
             spacing: Kirigami.Units.smallSpacing
 
+            // Header: user avatar/name + search (Kickoff-style).
             RowLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+
+                PlasmaComponents.ToolButton {
+                    id: avatarButton
+                    display: QQC.AbstractButton.IconOnly
+                    text: i18n("User Settings")
+                    QQC.ToolTip.text: i18n("User Settings")
+                    QQC.ToolTip.visible: hovered
+                    contentItem: Kirigami.Avatar {
+                        source: kuser.faceIconUrl
+                        name: kuser.fullName
+                        cache: false
+                        implicitWidth: Kirigami.Units.iconSizes.smallMedium
+                        implicitHeight: Kirigami.Units.iconSizes.smallMedium
+                    }
+                    onClicked: KCM.KCMLauncher.openSystemSettings("kcm_users")
+                }
+
+                QQC.Label {
+                    text: kuser.fullName
+                    font.weight: Font.Medium
+                    elide: Text.ElideRight
+                    Layout.maximumWidth: Kirigami.Units.gridUnit * 12
+                }
+
+                PlasmaComponents.TextField {
+                    id: search
+
+                    Layout.fillWidth: true
+                    placeholderText: i18n("Type to search")
+                    activeFocusOnTab: true
+
+                    Keys.onDownPressed: appList.incrementCurrentIndex()
+                    Keys.onUpPressed: appList.decrementCurrentIndex()
+                    Keys.onReturnPressed: menu.launchCurrent()
+                    Keys.onEnterPressed: menu.launchCurrent()
+                    Keys.onEscapePressed: Plasmoid.expanded = false
+                }
+            }
+
+            RowLayout {
+                visible: !menu.placesMode || menu.searching
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: Kirigami.Units.smallSpacing
@@ -502,6 +602,7 @@ Item {
                 // Sidebar: All Applications + categories.
                 ListView {
                     id: categoryList
+                    visible: !menu.placesMode && !menu.searching
 
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 11
                     Layout.fillHeight: true
@@ -565,6 +666,7 @@ Item {
 
                 // Subtle Fluent separator between sidebar and content
                 Rectangle {
+                    visible: !menu.placesMode && !menu.searching
                     Layout.fillHeight: true
                     Layout.preferredWidth: 1
                     Layout.topMargin: 4
@@ -573,10 +675,12 @@ Item {
                     opacity: 0.08
                 }
 
-                // Left: search over the selected category.
+                // Middle: category apps / search results.
                 ColumnLayout {
+                    visible: !menu.placesMode || menu.searching
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.minimumWidth: Kirigami.Units.gridUnit * 20
                     spacing: Kirigami.Units.smallSpacing
 
                     RowLayout {
@@ -601,20 +705,6 @@ Item {
                         }
                     }
 
-                    PlasmaComponents.TextField {
-                        id: search
-
-                        Layout.fillWidth: true
-                        placeholderText: i18n("Type to search")
-                        activeFocusOnTab: true
-
-                        Keys.onDownPressed: appList.incrementCurrentIndex()
-                        Keys.onUpPressed: appList.decrementCurrentIndex()
-                        Keys.onReturnPressed: menu.launchCurrent()
-                        Keys.onEnterPressed: menu.launchCurrent()
-                        Keys.onEscapePressed: Plasmoid.expanded = false
-                    }
-
                     Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -624,7 +714,7 @@ Item {
 
                             anchors.fill: parent
                             clip: true
-                            model: filtered
+                            model: menu.searching ? menu.searchMatches : filtered
                             currentIndex: count > 0 ? 0 : -1
                             boundsBehavior: Flickable.StopAtBounds
 
@@ -638,8 +728,8 @@ Item {
                                 required property int index
                                 required property var model
 
-                                readonly property int srcRow: menu.sourceRowFor(appList, index)
-                                readonly property bool isCategory: menu.subModelFor(srcRow) !== null
+                                readonly property int srcRow: menu.searching ? index : menu.sourceRowFor(appList, index)
+                                readonly property bool isCategory: menu.searching ? false : menu.subModelFor(srcRow) !== null
 
                                 width: appList.width
                                 height: Kirigami.Units.gridUnit * 2
@@ -705,6 +795,8 @@ Item {
                                         if (mouse.button === Qt.RightButton) {
                                             if (row.isCategory) {
                                                 menu.openCategoryMenu(row.srcRow, row);
+                                            } else if (menu.searching) {
+                                                menu.openJumpMenu(row.model.favoriteId ?? "", row.model.actionList ?? [], menu.searchMatches, row.srcRow, row);
                                             } else {
                                                 menu.openJumpMenu(row.model.favoriteId ?? "", row.model.actionList, menu.listModel, row.srcRow, row);
                                             }
@@ -727,7 +819,9 @@ Item {
                         QQC.Label {
                             anchors.centerIn: parent
                             visible: appList.count === 0
-                            text: i18n("No applications found")
+                            text: menu.searching
+                                ? (runnerModel.querying ? i18n("Searching…") : i18n("No results"))
+                                : i18n("No applications found")
                             opacity: 0.7
                         }
                     }
@@ -735,6 +829,8 @@ Item {
 
                 // Right: the pinned tiles, from Plasma's own launcher favourites.
                 ColumnLayout {
+                    visible: !menu.placesMode && !menu.searching
+                    implicitWidth: Kirigami.Units.gridUnit * 15
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 15
                     Layout.fillHeight: true
                     spacing: Kirigami.Units.smallSpacing
@@ -774,14 +870,139 @@ Item {
                 }
             }
 
+                // Places tab: Computer / History / Frequently Used (Kickoff models).
+                RowLayout {
+                    id: placesColumn
+                    visible: menu.placesMode && !menu.searching
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+
+                        ListView {
+                            id: placesList
+                            anchors.fill: parent
+                            clip: true
+                            model: menu.placesModel
+                            currentIndex: count > 0 ? 0 : -1
+                            boundsBehavior: Flickable.StopAtBounds
+
+                            QQC.ScrollBar.vertical: QQC.ScrollBar {
+                                policy: QQC.ScrollBar.AsNeeded
+                            }
+
+                            delegate: Item {
+                                id: prow
+
+                                required property int index
+                                required property var model
+
+                                width: placesList.width
+                                height: Kirigami.Units.gridUnit * 2
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 6
+                                    color: prow.ListView.isCurrentItem ? Kirigami.Theme.highlightColor : "transparent"
+                                }
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Kirigami.Units.smallSpacing
+                                    anchors.rightMargin: Kirigami.Units.smallSpacing
+                                    spacing: Kirigami.Units.smallSpacing
+
+                                    Kirigami.Icon {
+                                        source: prow.model.decoration ?? ""
+                                        fallback: "folder"
+                                        Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                                        Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                                    }
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 0
+
+                                        QQC.Label {
+                                            Layout.fillWidth: true
+                                            text: prow.model.display ?? ""
+                                            font.weight: Font.Medium
+                                            elide: Text.ElideRight
+                                            color: prow.ListView.isCurrentItem ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                                        }
+
+                                        QQC.Label {
+                                            Layout.fillWidth: true
+                                            visible: text.length > 0
+                                            text: prow.model.description ?? ""
+                                            elide: Text.ElideRight
+                                            opacity: 0.7
+                                            font: Kirigami.Theme.smallFont
+                                            color: prow.ListView.isCurrentItem ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                                        }
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: phover
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    onClicked: function(mouse) {
+                                        if (mouse.button === Qt.RightButton) {
+                                            menu.openJumpMenu(prow.model.favoriteId ?? "", prow.model.actionList ?? [], menu.placesModel, prow.index, prow);
+                                            return;
+                                        }
+                                        placesList.currentIndex = prow.index;
+                                        if (menu.placesModel.trigger(prow.index, "", null)) {
+                                            Plasmoid.expanded = false;
+                                        }
+                                    }
+                                    onContainsMouseChanged: if (containsMouse) {
+                                        placesList.currentIndex = prow.index;
+                                    }
+                                }
+                            }
+                        }
+
+                        QQC.Label {
+                            anchors.centerIn: parent
+                            visible: placesList.count === 0
+                            text: i18n("Nothing here yet")
+                            opacity: 0.7
+                        }
+                    }
+                }
+
+
             // Footer: session actions (Lock / Suspend / Log Out / Restart / Shut Down).
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
 
+                QQC.TabBar {
+                    id: modeTabs
+                    currentIndex: menu.placesMode ? 1 : 0
+                    QQC.TabButton { text: i18n("Applications"); onClicked: menu.placesMode = false }
+                    QQC.TabButton { text: i18n("Places"); onClicked: menu.placesMode = true }
+                }
+
+                QQC.TabBar {
+                    visible: menu.placesMode
+                    currentIndex: menu.placesSection
+                    QQC.TabButton { text: i18n("Computer"); onClicked: menu.showPlaces(0) }
+                    QQC.TabButton { text: i18n("History"); onClicked: menu.showPlaces(1) }
+                    QQC.TabButton { text: i18n("Frequently Used"); onClicked: menu.showPlaces(2) }
+                }
+
                 QQC.Label {
                     Layout.fillWidth: true
-                    text: i18np("%1 application", "%1 applications", appList.count)
+                    text: menu.placesMode && !menu.searching
+                        ? i18np("%1 item", "%1 items", placesList.count)
+                        : i18np("%1 application", "%1 applications", appList.count)
                     font.pointSize: Kirigami.Theme.smallFont.pointSize
                     font.weight: Font.Medium
                     opacity: 0.7

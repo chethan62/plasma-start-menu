@@ -2,15 +2,21 @@
 
 ![Start Menu](docs/start-menu.png)
 
-Windows 10-style application launcher for KDE Plasma 6 (the CachyOS-logo button).
+Windows 10-style application launcher for KDE Plasma 6 (the CachyOS-logo button),
+with the full feature set of Plasma's Kickoff launcher.
 
-- **Sidebar**: All Applications + categories; multi-level drill-down for
-  subcategories (e.g. Education › Mathematics) with a breadcrumb and Back button.
-- **Middle**: search box (focused on open) — typing searches every installed
-  app regardless of the selected category, clearing returns to the category;
-  flat A-Z app list with icons, descriptions and a scrollbar; ↑/↓/Enter/Esc
-  keyboard control.
-- **Right**: Pinned tiles (click = launch, drag = reorder, right-click = unpin).
+- **Header**: user avatar + full name (click opens KDE User Settings) and the
+  focused-on-open search box.
+- **Search**: powered by KRunner (`Kicker.RunnerModel`, merged results) —
+  searches installed apps, System Settings modules, files and every other
+  enabled runner, not just the open category. ↑/↓/Enter/Esc keyboard control.
+- **Applications tab**: sidebar with All Applications + categories and
+  multi-level drill-down (e.g. Education › Mathematics); flat A-Z app list with
+  icons, descriptions and a scrollbar.
+- **Places tab**: Computer (locations, drives, bookmarks, KRunner/System
+  Settings entries), History (recently used apps/docs) and Frequently Used —
+  same models as Kickoff's Places page; clicking opens the place/app.
+- **Pinned tiles**: click = launch, drag = reorder, right-click = unpin.
 - **Jump lists**: right-click an app for Pin/Unpin to Start plus Kicker's action
   list (Open New Window, Show in File Manager, Add to Desktop/Panel, recent
   documents, activity submenus, …). Right-click a subcategory to pin/unpin all
@@ -62,6 +68,6 @@ The source checkout and `releases/*.plasmoid` stay untouched; reinstall anytime 
 `sh install.sh` or `kpackagetool6 -t Plasma/Applet -i releases/io.github.chethan62.PlasmaStartMenu.plasmoid`.
 
 Requires Plasma 6 (`org.kde.plasma.private.kicker`, `org.kde.plasma.private.sessions`,
-`org.kde.kitemmodels`, `org.kde.kirigami`).
+`org.kde.kitemmodels`, `org.kde.kirigami`, `org.kde.coreaddons`, `org.kde.kcmutils`).
 
 License: MIT (see LICENSE).
