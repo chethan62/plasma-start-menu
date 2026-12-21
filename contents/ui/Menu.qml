@@ -1,9 +1,9 @@
 import QtQuick
+import QtQml
 import QtQuick.Controls as QQC
 import QtQuick.Layouts
 
 import org.kde.kirigami as Kirigami
-import org.kde.kitemmodels as KItemModels
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.plasma.extras as PlasmaExtras
 import org.kde.plasma.plasmoid
@@ -16,6 +16,9 @@ Item {
     id: menu
 
     readonly property var cfg: Plasmoid.configuration
+    // The PlasmoidItem root (Kicker's appletInterface contract: QObject with
+    // the _plasma_applet property — the raw Plasmoid object crashes it).
+    property var appletInterface: null
 
     // Plasma sizes the popup from the item, and an Item with only implicit
     // sizes collapses when it is not a layout child, so bind it here.
@@ -52,10 +55,10 @@ Item {
         showRecentFolders: false
         showPowerSession: false
         appNameFormat: 0
-        appletInterface: Plasmoid
+        appletInterface: menu.appletInterface
 
-        onRefreshed: menu.refreshModels()
-        onCountChanged: menu.refreshModels()
+        onRefreshed: if (menu.ready) menu.refreshModels()
+        onCountChanged: if (menu.ready) menu.refreshModels()
 
         Component.onCompleted: {
             // First run as the menu button: seed a few pinned tiles.
@@ -73,7 +76,7 @@ Item {
     Kicker.RunnerModel {
         id: runnerModel
         query: search.text
-        appletInterface: Plasmoid
+        appletInterface: menu.appletInterface
         mergeResults: true
         favoritesModel: rootModel.systemFavoritesModel
     }
@@ -82,7 +85,7 @@ Item {
     // Used — the same models Kickoff's Places page is built on.
     Kicker.ComputerModel {
         id: computerModel
-        appletInterface: Plasmoid
+        appletInterface: menu.appletInterface
         favoritesModel: rootModel.systemFavoritesModel
     }
     Kicker.RecentUsageModel {
@@ -100,6 +103,10 @@ Item {
     readonly property bool appsGrid: (cfg.applicationsDisplay || 0) === 0
     readonly property bool favList: (cfg.favoritesDisplay || 0) === 1
     property bool placesMode: false
+    property string dragFavoriteId: ""
+    // Defer model wiring until the applet has a containment (Kicker rows
+    // need it; touching models during component construction crashes plasma).
+    property bool ready: false
     property int placesSection: 0
     readonly property var placesModel: placesSection === 0 ? computerModel : placesSection === 1 ? recentUsageModel : frequentUsageModel
     readonly property var searchMatches: menu.searching && runnerModel.count > 0 ? runnerModel.modelForRow(0) : null
@@ -121,6 +128,9 @@ Item {
     readonly property string currentLabel: path.map(p => p.label).join(" › ")
 
     function refreshModels() {
+        if (!menu.ready) {
+            return;
+        }
         let found = -1;
         for (let i = 0; i < rootModel.count; ++i) {
             const m = rootModel.modelForRow(i);
@@ -138,6 +148,55 @@ Item {
             menu.selectedCategory = found;
         }
         menu.selectCategory(menu.selectedCategory);
+    }
+
+    function pinFromDrag(fid) {
+        if (fid === "" || !rootModel.systemFavoritesModel) {
+            return;
+        }
+        if (!rootModel.systemFavoritesModel.isFavorite(fid)) {
+            rootModel.systemFavoritesModel.addFavorite(fid);
+        }
+    }
+
+    function dropOnPinned(item, mx, my) {
+        const fid = menu.dragFavoriteId;
+        menu.dragFavoriteId = "";
+        if (fid === "" || !pinnedColumn.visible) {
+            return false;
+        }
+        const p = item.mapToItem(menu, mx, my);
+        const t = pinnedColumn.mapToItem(menu, 0, 0);
+        if (p.x >= t.x && p.x <= t.x + pinnedColumn.width && p.y >= t.y && p.y <= t.y + pinnedColumn.height) {
+            menu.pinFromDrag(fid);
+            return true;
+        }
+        return false;
+    }
+
+    function jumpToLetter(letter) {
+        const m = menu.listModel;
+        if (!m || typeof m.count !== "number") {
+            return;
+        }
+        let row = -1;
+        for (let i = 0; i < m.count; ++i) {
+            const name = String(m.data(m.index(i, 0), Qt.DisplayRole) ?? "");
+            if (name.charAt(0).toUpperCase() === letter) {
+                row = i;
+                break;
+            }
+        }
+        if (row < 0) {
+            return;
+        }
+        if (menu.appsGrid) {
+            appGrid.positionViewAtIndex(row, GridView.Beginning);
+        } else {
+            appList.positionViewAtIndex(row, ListView.Beginning);
+        }
+        appList.currentIndex = row;
+        appGrid.currentIndex = row;
     }
 
     function scrollTop() {
@@ -218,12 +277,11 @@ Item {
         }
     }
 
-    Component.onCompleted: refreshModels()
-
     function activate() {
         search.text = "";
         // Re-read the app index and pinned list on every open so apps installed
         // or pinned while the menu was closed show up immediately.
+        menu.ready = true;
         menu.refreshModels();
         if (rootModel && rootModel.systemFavoritesModel)
             rootModel.systemFavoritesModel.refresh();
@@ -239,21 +297,6 @@ Item {
             if (menu.host && menu.host.expanded) {
                 menu.activate();
             }
-        }
-    }
-
-    KItemModels.KSortFilterProxyModel {
-        id: filtered
-
-        sourceModel: menu.listModel
-        filterRowCallback: function (sourceRow, sourceParent) {
-            const query = search.text.trim().toLowerCase();
-            if (query.length === 0) {
-                return true;
-            }
-            const index = sourceModel.index(sourceRow, 0, sourceParent);
-            const name = String(sourceModel.data(index, Qt.DisplayRole) ?? "");
-            return name.toLowerCase().indexOf(query) !== -1;
         }
     }
 
@@ -791,8 +834,9 @@ Item {
 
                             visible: !menu.appsGrid
                             anchors.fill: parent
+                            anchors.rightMargin: !menu.searching ? Kirigami.Units.gridUnit * 1.5 : 0
                             clip: true
-                            model: menu.searching ? menu.searchMatches : filtered
+                            model: menu.searching ? menu.searchMatches : menu.listModel
                             currentIndex: count > 0 ? 0 : -1
                             boundsBehavior: Flickable.StopAtBounds
 
@@ -802,12 +846,7 @@ Item {
                             // shows Kicker's alphabetical group letters.
                             section.property: (menu.searching || cfg.alphaSort === false) ? "group" : ""
                             section.criteria: ViewSection.FullString
-                            section.delegate: PlasmaExtras.ListSectionHeader {
-                                required property string section
-                                width: appList.width
-                                height: Kirigami.Units.gridUnit * 1.6
-                                text: section.length === 1 ? section.toUpperCase() : section
-                            }
+                            section.delegate: SectionHeader {}
 
                             QQC.ScrollBar.vertical: QQC.ScrollBar {
                                 policy: QQC.ScrollBar.AsNeeded
@@ -819,11 +858,18 @@ Item {
                                 required property int index
                                 required property var model
 
+                                property bool dragging: false
+                                property bool dragMoved: false
+                                property bool suppressClick: false
+                                property real dragStartX: 0
+                                property real dragStartY: 0
+
                                 readonly property int srcRow: menu.searching ? index : menu.sourceRowFor(appList, index)
                                 readonly property bool isCategory: menu.searching ? false : menu.subModelFor(srcRow) !== null
 
                                 width: appList.width
                                 height: Kirigami.Units.gridUnit * (menu.compact ? 1.5 : 2)
+                                opacity: row.dragging ? 0.6 : 1
 
                                 Rectangle {
                                     anchors.fill: parent
@@ -885,7 +931,34 @@ Item {
                                     QQC.ToolTip.text: row.model.description
                                         ? (row.model.display + " — " + row.model.description)
                                         : (row.model.display ?? "")
-                                    QQC.ToolTip.visible: hover.containsMouse && !row.isCategory
+                                    QQC.ToolTip.visible: hover.containsMouse && !row.isCategory && !row.dragging
+                                    onPressed: function(mouse) {
+                                        if (mouse.button === Qt.LeftButton) {
+                                            row.dragging = false;
+                                            row.dragMoved = false;
+                                            row.suppressClick = false;
+                                            row.dragStartX = mouse.x;
+                                            row.dragStartY = mouse.y;
+                                        }
+                                    }
+                                    onPositionChanged: function(mouse) {
+                                        if (pressed && !row.isCategory && !row.dragMoved
+                                            && (Math.abs(mouse.x - row.dragStartX) + Math.abs(mouse.y - row.dragStartY)) > 12) {
+                                            const fid = String(row.model.favoriteId ?? "");
+                                            if (fid !== "") {
+                                                row.dragMoved = true;
+                                                row.dragging = true;
+                                                menu.dragFavoriteId = fid;
+                                            }
+                                        }
+                                    }
+                                    onReleased: function(mouse) {
+                                        if (row.dragMoved) {
+                                            row.dragging = false;
+                                            row.suppressClick = true;
+                                            menu.dropOnPinned(row, mouse.x, mouse.y);
+                                        }
+                                    }
                                     onClicked: function(mouse) {
                                         if (mouse.button === Qt.RightButton) {
                                             if (row.isCategory) {
@@ -895,6 +968,10 @@ Item {
                                             } else {
                                                 menu.openJumpMenu(row.model.favoriteId ?? "", row.model.actionList, menu.listModel, row.srcRow, row);
                                             }
+                                            return;
+                                        }
+                                        if (row.suppressClick) {
+                                            row.suppressClick = false;
                                             return;
                                         }
                                         appList.currentIndex = row.index;
@@ -916,8 +993,9 @@ Item {
 
                             visible: menu.appsGrid
                             anchors.fill: parent
+                            anchors.rightMargin: !menu.searching ? Kirigami.Units.gridUnit * 1.5 : 0
                             clip: true
-                            model: menu.searching ? menu.searchMatches : filtered
+                            model: menu.searching ? menu.searchMatches : menu.listModel
                             cellWidth: Kirigami.Units.gridUnit * 8
                             cellHeight: cellWidth
                             currentIndex: count > 0 ? 0 : -1
@@ -933,11 +1011,18 @@ Item {
                                 required property int index
                                 required property var model
 
+                                property bool dragging: false
+                                property bool dragMoved: false
+                                property bool suppressClick: false
+                                property real dragStartX: 0
+                                property real dragStartY: 0
+
                                 readonly property int srcRow: menu.searching ? index : menu.sourceRowFor(appGrid, index)
                                 readonly property bool isCategory: menu.searching ? false : menu.subModelFor(srcRow) !== null
 
                                 width: appGrid.cellWidth
                                 height: appGrid.cellHeight
+                                opacity: grow.dragging ? 0.6 : 1
 
                                 Rectangle {
                                     anchors.fill: parent
@@ -977,7 +1062,34 @@ Item {
                                     hoverEnabled: true
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                                     QQC.ToolTip.text: grow.model.display ?? ""
-                                    QQC.ToolTip.visible: ghover.containsMouse
+                                    QQC.ToolTip.visible: ghover.containsMouse && !grow.dragging
+                                    onPressed: function(mouse) {
+                                        if (mouse.button === Qt.LeftButton) {
+                                            grow.dragging = false;
+                                            grow.dragMoved = false;
+                                            grow.suppressClick = false;
+                                            grow.dragStartX = mouse.x;
+                                            grow.dragStartY = mouse.y;
+                                        }
+                                    }
+                                    onPositionChanged: function(mouse) {
+                                        if (pressed && !grow.isCategory && !grow.dragMoved
+                                            && (Math.abs(mouse.x - grow.dragStartX) + Math.abs(mouse.y - grow.dragStartY)) > 12) {
+                                            const fid = String(grow.model.favoriteId ?? "");
+                                            if (fid !== "") {
+                                                grow.dragMoved = true;
+                                                grow.dragging = true;
+                                                menu.dragFavoriteId = fid;
+                                            }
+                                        }
+                                    }
+                                    onReleased: function(mouse) {
+                                        if (grow.dragMoved) {
+                                            grow.dragging = false;
+                                            grow.suppressClick = true;
+                                            menu.dropOnPinned(grow, mouse.x, mouse.y);
+                                        }
+                                    }
                                     onClicked: function(mouse) {
                                         if (mouse.button === Qt.RightButton) {
                                             if (grow.isCategory) {
@@ -987,6 +1099,10 @@ Item {
                                             } else {
                                                 menu.openJumpMenu(grow.model.favoriteId ?? "", grow.model.actionList, menu.listModel, grow.srcRow, grow);
                                             }
+                                            return;
+                                        }
+                                        if (grow.suppressClick) {
+                                            grow.suppressClick = false;
                                             return;
                                         }
                                         appGrid.currentIndex = grow.index;
@@ -1003,6 +1119,16 @@ Item {
                             }
                         }
 
+                        JumpBar {
+                            visible: !menu.searching
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            onJump: function(letter) {
+                                menu.jumpToLetter(letter);
+                            }
+                        }
+
                         QQC.Label {
                             anchors.centerIn: parent
                             visible: (menu.appsGrid ? appGrid.count : appList.count) === 0
@@ -1016,6 +1142,8 @@ Item {
 
                 // Right: the pinned tiles, from Plasma's own launcher favourites.
                 ColumnLayout {
+                    id: pinnedColumn
+
                     visible: !menu.placesMode && !menu.searching
                     implicitWidth: Kirigami.Units.gridUnit * 15
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 15
@@ -1041,99 +1169,22 @@ Item {
 
                         section.property: "display"
                         section.criteria: ViewSection.FirstCharacter
-                        section.delegate: PlasmaExtras.ListSectionHeader {
-                            required property string section
-                            width: favList.width
-                            height: Kirigami.Units.gridUnit * 1.6
-                            text: section.length === 1 ? section.toUpperCase() : section
-                        }
+                        section.delegate: SectionHeader {}
 
                         QQC.ScrollBar.vertical: QQC.ScrollBar {
                             policy: QQC.ScrollBar.AsNeeded
                         }
 
-                        delegate: Item {
-                            id: frow
-
-                            required property int index
-                            required property var model
-
-                            property real pressY: 0
-                            property bool dragMoved: false
-
-                            width: favList.width
-                            height: Kirigami.Units.gridUnit * (menu.compact ? 1.6 : 2)
-
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: 6
-                                color: frow.ListView.isCurrentItem ? Kirigami.Theme.highlightColor
-                                    : (fhover.containsMouse ? menu.alpha(Kirigami.Theme.textColor, 0.09) : "transparent")
+                        delegate: PinnedRow {
+                            compact: menu.compact
+                            launchHandler: function(index) {
+                                menu.launchFavorite(index);
                             }
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: Kirigami.Units.smallSpacing
-                                anchors.rightMargin: Kirigami.Units.smallSpacing
-                                spacing: Kirigami.Units.smallSpacing
-
-                                Kirigami.Icon {
-                                    source: frow.model.decoration ?? ""
-                                    fallback: "application-x-executable"
-                                    Layout.preferredWidth: menu.compact ? Kirigami.Units.iconSizes.small : Kirigami.Units.iconSizes.smallMedium
-                                    Layout.preferredHeight: Layout.preferredWidth
-                                }
-                                QQC.Label {
-                                    Layout.fillWidth: true
-                                    text: frow.model.display ?? ""
-                                    font.weight: Font.Medium
-                                    elide: Text.ElideRight
-                                    color: frow.ListView.isCurrentItem ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-                                }
+                            contextMenuHandler: function(favoriteId, actions, item) {
+                                menu.openJumpMenu(favoriteId, actions, rootModel.systemFavoritesModel, index, item);
                             }
-
-                            MouseArea {
-                                id: fhover
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                onPressed: function(mouse) {
-                                    if (mouse.button === Qt.LeftButton) {
-                                        frow.pressY = mouse.y;
-                                        frow.dragMoved = false;
-                                    }
-                                }
-                                onPositionChanged: function(mouse) {
-                                    if (pressed && Math.abs(mouse.y - frow.pressY) > 8) {
-                                        frow.dragMoved = true;
-                                    }
-                                }
-                                onReleased: function(mouse) {
-                                    if (mouse.button !== Qt.LeftButton || !frow.dragMoved) {
-                                        return;
-                                    }
-                                    const p = favList.mapFromItem(frow, mouse.x, mouse.y);
-                                    const rowH = frow.height > 0 ? frow.height : 1;
-                                    const target = Math.max(0, Math.min(favList.count - 1, Math.floor((favList.contentY + p.y) / rowH)));
-                                    if (target !== frow.index) {
-                                        menu.reorderFavorite(frow.index, target);
-                                    }
-                                }
-                                onClicked: function(mouse) {
-                                    if (mouse.button === Qt.RightButton) {
-                                        menu.openJumpMenu(frow.model.favoriteId ?? "", frow.model.actionList ?? [], rootModel.systemFavoritesModel, frow.index, frow);
-                                        return;
-                                    }
-                                    if (frow.dragMoved) {
-                                        frow.dragMoved = false;
-                                        return;
-                                    }
-                                    favList.currentIndex = frow.index;
-                                    menu.launchFavorite(frow.index);
-                                }
-                                onContainsMouseChanged: if (containsMouse) {
-                                    favList.currentIndex = frow.index;
-                                }
+                            reorderHandler: function(fromIndex, toIndex) {
+                                menu.reorderFavorite(fromIndex, toIndex);
                             }
                         }
                     }

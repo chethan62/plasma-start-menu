@@ -26,6 +26,7 @@ PlasmoidItem {
 
     fullRepresentation: Menu {
         host: root
+        appletInterface: root
         LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
     }

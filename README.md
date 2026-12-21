@@ -24,7 +24,10 @@ with the full feature set of Plasma's Kickoff launcher.
 - **Pinned tiles**: click = launch, drag = reorder (grid **and** list mode),
   right-click = unpin — grid or compact list; list mode groups by the first
   letter (A/B/C headers). With *Sort alphabetically* off, the Applications
-  list shows Kicker's A/B/C… section headers too.
+  list shows Kicker's A/B/C… section headers too. **Drag an app row or tile
+  from the Applications list onto the Pinned column to pin it.**
+- **A–Z jump index**: vertical A–Z strip on the right edge of the Applications
+  list/grid (hidden while searching) — click a letter to scroll to that group.
 - **Settings** (gear in the header, `contents/ui/configGeneral.qml`):
   Favorites display (Grid / List), Applications display (Grid / List), sort
   alphabetically, compact list, sidebar on the right (pane swap), switch
