@@ -23,8 +23,18 @@ Item {
 
     // Plasma sizes the popup from the item, and an Item with only implicit
     // sizes collapses when it is not a layout child, so bind it here.
-    implicitWidth: Kirigami.Units.gridUnit * 58
-    implicitHeight: Kirigami.Units.gridUnit * 34
+    // Clamp to the available screen so high-scale (2x on 1920px) sessions do
+    // not push the popup off-screen.
+    readonly property real availW: Plasmoid.availableScreenRect && Plasmoid.availableScreenRect.width > 0
+        ? Plasmoid.availableScreenRect.width : 0
+    readonly property real availH: Plasmoid.availableScreenRect && Plasmoid.availableScreenRect.height > 0
+        ? Plasmoid.availableScreenRect.height : 0
+    implicitWidth: availW > 0
+        ? Math.min(Kirigami.Units.gridUnit * 58, Math.max(Kirigami.Units.gridUnit * 46, availW - Kirigami.Units.gridUnit * 2))
+        : Kirigami.Units.gridUnit * 58
+    implicitHeight: availH > 0
+        ? Math.min(Kirigami.Units.gridUnit * 34, Math.max(Kirigami.Units.gridUnit * 22, availH - Kirigami.Units.gridUnit * 2))
+        : Kirigami.Units.gridUnit * 34
     width: implicitWidth
     height: implicitHeight
 

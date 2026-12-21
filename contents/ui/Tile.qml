@@ -42,6 +42,18 @@ Item {
         scale: mouse.dragging ? 1.06 : (mouse.pressed ? 0.97 : 1)
         z: mouse.dragging ? 1 : 0
 
+        // Soft plate behind the icon so dark/blue app icons stay readable on
+        // the accent tile in both Breeze Dark and Breeze Light.
+        Rectangle {
+            anchors.centerIn: icon
+            width: Math.min(parent.width, parent.height) * 0.62
+            height: width
+            radius: width / 2
+            color: Qt.rgba(Kirigami.Theme.highlightedTextColor.r,
+                Kirigami.Theme.highlightedTextColor.g,
+                Kirigami.Theme.highlightedTextColor.b, 0.22)
+        }
+
         Kirigami.Icon {
             id: icon
 

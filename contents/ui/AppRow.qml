@@ -72,7 +72,7 @@ Item {
                 visible: !row.isCategory && !row.compact && text.length > 0
                 text: row.model.description ?? ""
                 elide: Text.ElideRight
-                opacity: 0.7
+                opacity: row.ListView.isCurrentItem ? 1 : 0.75
                 font: Kirigami.Theme.smallFont
                 color: row.ListView.isCurrentItem ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
             }

@@ -120,7 +120,7 @@ ColumnLayout {
                             visible: !pane.compact && text.length > 0
                             text: prow.model.description ?? ""
                             elide: Text.ElideRight
-                            opacity: 0.7
+                            opacity: prow.ListView.isCurrentItem ? 1 : 0.75
                             font: Kirigami.Theme.smallFont
                             color: prow.ListView.isCurrentItem ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                         }
