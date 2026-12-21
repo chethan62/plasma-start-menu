@@ -9,8 +9,6 @@ import org.kde.plasma.extras as PlasmaExtras
 import org.kde.plasma.plasmoid
 import org.kde.plasma.private.kicker 0.1 as Kicker
 import org.kde.plasma.private.sessions as Sessions
-import org.kde.coreaddons as KCoreAddons
-import org.kde.kcmutils as KCM
 
 import "launcherLogic.js" as LauncherLogic
 
@@ -18,6 +16,7 @@ Item {
     id: menu
 
     readonly property var cfg: Plasmoid.configuration
+    property alias searchText: header.searchText
     // The PlasmoidItem root (Kicker's appletInterface contract: QObject with
     // the _plasma_applet property — the raw Plasmoid object crashes it).
     property var appletInterface: null
@@ -34,10 +33,6 @@ Item {
 
     Sessions.SessionManagement {
         id: session
-    }
-
-    KCoreAddons.KUser {
-        id: kuser
     }
 
     // Plasma's own application index. RootModel is the category tree:
@@ -77,7 +72,7 @@ Item {
     // like Plasma's Kickoff does; merged into one list.
     Kicker.RunnerModel {
         id: runnerModel
-        query: search.text
+        query: menu.searchText
         appletInterface: menu.appletInterface
         mergeResults: true
         favoritesModel: rootModel.systemFavoritesModel
@@ -121,7 +116,7 @@ Item {
     property var path: []
     function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
     property var allAppsModel: null
-    readonly property bool searching: search.text.trim() !== ""
+    readonly property bool searching: menu.searchText.trim() !== ""
     readonly property var currentModel: path.length > 0 ? path[path.length - 1].model : null
     // Searching always spans every installed app (like the Windows search box);
     // browsing without a query stays inside the selected category.
@@ -211,10 +206,10 @@ Item {
                 : String(rootModel.data(rootModel.index(row, 0), Qt.DisplayRole) ?? i18n("Applications")),
             rootRow: row
         }];
-        search.text = "";
+        menu.searchText = "";
         appList.currentIndex = appList.count > 0 ? 0 : -1;
         menu.scrollTop();
-        search.forceActiveFocus();
+        header.focusSearch();
     }
 
     // Child model when a row is itself a category; null for app rows.
@@ -241,7 +236,7 @@ Item {
         const p = menu.path.slice();
         p.push({ model: sub, label: label });
         menu.path = p;
-        search.text = "";
+        menu.searchText = "";
         appList.currentIndex = appList.count > 0 ? 0 : -1;
         menu.scrollTop();
     }
@@ -254,7 +249,7 @@ Item {
         } else if (menu.allAppsRow >= 0) {
             menu.selectCategory(menu.allAppsRow);
         }
-        search.text = "";
+        menu.searchText = "";
         appList.currentIndex = appList.count > 0 ? 0 : -1;
         menu.scrollTop();
     }
@@ -269,7 +264,7 @@ Item {
     }
 
     function activate() {
-        search.text = "";
+        menu.searchText = "";
         // Re-read the app index and pinned list on every open so apps installed
         // or pinned while the menu was closed show up immediately.
         menu.ready = true;
@@ -278,7 +273,7 @@ Item {
             rootModel.systemFavoritesModel.refresh();
         recentUsageModel.refresh();
         frequentUsageModel.refresh();
-        search.forceActiveFocus();
+        header.focusSearch();
     }
 
     Connections {
@@ -308,7 +303,7 @@ Item {
         if (m && typeof m.refresh === "function") {
             m.refresh();
         }
-        placesList.currentIndex = placesList.count > 0 ? 0 : -1;
+        placesPane.focusFirst();
     }
 
     function activeView() {
@@ -614,90 +609,14 @@ Item {
             anchors.margins: Kirigami.Units.smallSpacing
             spacing: Kirigami.Units.smallSpacing
 
-            // Header: user avatar/name + search (Kickoff-style).
-            RowLayout {
+            HeaderBar {
+                id: header
+
                 Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
-
-                PlasmaComponents.ToolButton {
-                    id: avatarButton
-                    display: QQC.AbstractButton.IconOnly
-                    text: i18n("User Settings")
-                    QQC.ToolTip.text: i18n("User Settings")
-                    QQC.ToolTip.visible: hovered
-                    contentItem: Kirigami.Avatar {
-                        source: kuser.faceIconUrl
-                        name: kuser.fullName
-                        cache: false
-                        implicitWidth: Kirigami.Units.iconSizes.smallMedium
-                        implicitHeight: Kirigami.Units.iconSizes.smallMedium
-                    }
-                    onClicked: KCM.KCMLauncher.openSystemSettings("kcm_users")
-                }
-
-                QQC.Label {
-                    text: kuser.fullName
-                    font.weight: Font.Medium
-                    elide: Text.ElideRight
-                    Layout.maximumWidth: Kirigami.Units.gridUnit * 12
-                }
-
-                PlasmaComponents.TextField {
-                    id: search
-
-                    Layout.fillWidth: true
-                    placeholderText: i18n("Type to search")
-                    activeFocusOnTab: true
-
-                    Keys.onDownPressed: menu.moveCurrent(1)
-                    Keys.onUpPressed: menu.moveCurrent(-1)
-                    Keys.onReturnPressed: menu.launchCurrent()
-                    Keys.onEnterPressed: menu.launchCurrent()
-                    Keys.onEscapePressed: function(event) {
-                        if (search.text.length > 0) {
-                            search.text = "";
-                        } else {
-                            Plasmoid.expanded = false;
-                        }
-                        event.accepted = true;
-                    }
-                }
-
-                PlasmaComponents.ToolButton {
-                    visible: search.text.length > 0
-                    icon.name: "edit-clear"
-                    display: QQC.AbstractButton.IconOnly
-                    text: i18n("Clear search")
-                    QQC.ToolTip.text: text
-                    QQC.ToolTip.visible: hovered
-                    onClicked: {
-                        search.text = "";
-                        search.forceActiveFocus();
-                    }
-                }
-
-                PlasmaComponents.ToolButton {
-                    id: configureButton
-                    visible: Plasmoid.internalAction("configure") ? Plasmoid.internalAction("configure").enabled : true
-                    icon.name: "configure"
-                    display: QQC.AbstractButton.IconOnly
-                    text: i18n("Configure…")
-                    QQC.ToolTip.text: text
-                    QQC.ToolTip.visible: hovered
-                    onClicked: Plasmoid.internalAction("configure").trigger()
-                }
-
-                PlasmaComponents.ToolButton {
-                    id: pinButton
-                    checkable: true
-                    checked: cfg.pin === true
-                    icon.name: "window-pin"
-                    display: QQC.AbstractButton.IconOnly
-                    text: i18n("Keep Open")
-                    QQC.ToolTip.text: text
-                    QQC.ToolTip.visible: hovered
-                    onToggled: cfg.pin = checked
-                }
+                onMoveDown: menu.moveCurrent(1)
+                onMoveUp: menu.moveCurrent(-1)
+                onActivateCurrent: menu.launchCurrent()
+                onEscapePressed: Plasmoid.expanded = false
             }
 
             RowLayout {
@@ -1209,118 +1128,23 @@ Item {
                 }
             }
 
-                // Places tab: Computer / History / Frequently Used (Kickoff models).
-                RowLayout {
-                    id: placesColumn
-                    visible: menu.placesMode && !menu.searching
-                    LayoutMirroring.enabled: cfg.paneSwap === true
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: Kirigami.Units.smallSpacing
+            PlacesPane {
+                id: placesPane
 
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-
-                        ListView {
-                            id: placesList
-                            anchors.fill: parent
-                            clip: true
-                            model: menu.placesModel
-                            currentIndex: count > 0 ? 0 : -1
-                            boundsBehavior: Flickable.StopAtBounds
-
-                            QQC.ScrollBar.vertical: QQC.ScrollBar {
-                                policy: QQC.ScrollBar.AsNeeded
-                            }
-
-                            delegate: Item {
-                                id: prow
-
-                                required property int index
-                                required property var model
-
-                                width: placesList.width
-                                height: Kirigami.Units.gridUnit * (menu.compact ? 1.5 : 2)
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: 6
-                                    color: prow.ListView.isCurrentItem ? Kirigami.Theme.highlightColor : "transparent"
-                                }
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: Kirigami.Units.smallSpacing
-                                    anchors.rightMargin: Kirigami.Units.smallSpacing
-                                    spacing: Kirigami.Units.smallSpacing
-
-                                    Kirigami.Icon {
-                                        source: prow.model.decoration ?? ""
-                                        fallback: "folder"
-                                        Layout.preferredWidth: menu.compact ? Kirigami.Units.iconSizes.small : Kirigami.Units.iconSizes.smallMedium
-                                        Layout.preferredHeight: Layout.preferredWidth
-                                    }
-
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 0
-
-                                        QQC.Label {
-                                            Layout.fillWidth: true
-                                            text: prow.model.display ?? ""
-                                            font.weight: Font.Medium
-                                            elide: Text.ElideRight
-                                            color: prow.ListView.isCurrentItem ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-                                        }
-
-                                        QQC.Label {
-                                            Layout.fillWidth: true
-                                            visible: !menu.compact && text.length > 0
-                                            text: prow.model.description ?? ""
-                                            elide: Text.ElideRight
-                                            opacity: 0.7
-                                            font: Kirigami.Theme.smallFont
-                                            color: prow.ListView.isCurrentItem ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-                                        }
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: phover
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                    QQC.ToolTip.text: prow.model.description
-                                        ? (prow.model.display + " — " + prow.model.description)
-                                        : (prow.model.display ?? "")
-                                    QQC.ToolTip.visible: phover.containsMouse
-                                    onClicked: function(mouse) {
-                                        if (mouse.button === Qt.RightButton) {
-                                            menu.openJumpMenu(prow.model.favoriteId ?? "", prow.model.actionList ?? [], menu.placesModel, prow.index, prow);
-                                            return;
-                                        }
-                                        placesList.currentIndex = prow.index;
-                                        if (menu.placesModel.trigger(prow.index, "", null)) {
-                                            Plasmoid.expanded = false;
-                                        }
-                                    }
-                                    onContainsMouseChanged: if (containsMouse) {
-                                        placesList.currentIndex = prow.index;
-                                    }
-                                }
-                            }
-                        }
-
-                        QQC.Label {
-                            anchors.centerIn: parent
-                            visible: placesList.count === 0
-                            text: i18n("Nothing here yet")
-                            opacity: 0.7
-                        }
-                    }
+                visible: menu.placesMode && !menu.searching
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                compact: menu.compact
+                model: menu.placesModel
+                mirrorPane: cfg.paneSwap === true
+                section: menu.placesSection
+                onSectionRequested: function(section) {
+                    menu.showPlaces(section);
                 }
-
+                contextMenuHandler: function(favoriteId, actions, index, item) {
+                    menu.openJumpMenu(favoriteId, actions, menu.placesModel, index, item);
+                }
+            }
 
             // Footer: session actions (Lock / Suspend / Log Out / Restart / Shut Down).
             RowLayout {
@@ -1334,19 +1158,20 @@ Item {
                     QQC.TabButton { text: i18n("Places"); onClicked: menu.placesMode = true }
                 }
 
-                QQC.TabBar {
-                    visible: menu.placesMode
-                    currentIndex: menu.placesSection
-                    QQC.TabButton { text: i18n("Computer"); onClicked: menu.showPlaces(0) }
-                    QQC.TabButton { text: i18n("History"); onClicked: menu.showPlaces(1) }
-                    QQC.TabButton { text: i18n("Frequently Used"); onClicked: menu.showPlaces(2) }
+                QQC.Label {
+                    visible: menu.placesMode && !menu.searching
+                    Layout.fillWidth: true
+                    text: i18np("%1 item", "%1 items", placesPane.count)
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    font.weight: Font.Medium
+                    opacity: 0.7
+                    elide: Text.ElideRight
                 }
 
                 QQC.Label {
+                    visible: !(menu.placesMode && !menu.searching)
                     Layout.fillWidth: true
-                    text: menu.placesMode && !menu.searching
-                        ? i18np("%1 item", "%1 items", placesList.count)
-                        : i18np("%1 application", "%1 applications", appList.count)
+                    text: i18np("%1 application", "%1 applications", appList.count)
                     font.pointSize: Kirigami.Theme.smallFont.pointSize
                     font.weight: Font.Medium
                     opacity: 0.7

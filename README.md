@@ -47,6 +47,20 @@ with the full feature set of Plasma's Kickoff launcher.
 - Uses Plasma's own models (`org.kde.plasma.private.kicker` RootModel with
   `flat: false`), so there is no app database to maintain.
 
+## Structure
+
+- `contents/ui/main.qml` — `PlasmoidItem` shell (compact button + popup).
+- `contents/ui/Menu.qml` — popup layout, models, actions and list glue.
+- `contents/ui/HeaderBar.qml` — avatar/user name, search field, clear/configure/pin buttons.
+- `contents/ui/PlacesPane.qml` — Places tab: Computer/History/Frequently Used sub-tabs + list.
+- `contents/ui/PinnedRow.qml` — Pinned-list row (launch / context / drag-reorder).
+- `contents/ui/Tile.qml` — Pinned-grid tile (drag-reorder / unpin / launch).
+- `contents/ui/JumpBar.qml` — A–Z letter index.
+- `contents/ui/SectionHeader.qml` — shared list section header.
+- `contents/ui/launcherLogic.js` — pure helpers (first letter, A–Z jump, reorder target, drop hit-test).
+- `contents/ui/configGeneral.qml` — settings page.
+- `tests/tst_launcherLogic.qml`, `scripts/test.sh`, `.github/workflows/ci.yml` — QML tests, lint/package, CI.
+
 ## Install / build
 
 From a fresh clone:
